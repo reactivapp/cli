@@ -1,4 +1,5 @@
-import {mkdtempSync, rmSync, writeFileSync} from 'node:fs'
+import {existsSync, mkdtempSync, rmSync, writeFileSync} from 'node:fs'
+import {createRequire} from 'node:module'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {afterEach, beforeEach, describe, expect, it} from 'vitest'
@@ -34,5 +35,61 @@ describe('project identity', () => {
     conf('***')
     writeFileSync(join(dir, 'package.json'), '{}')
     expect(() => loadProjectIdentity(dir)).toThrow('no usable name')
+  })
+
+  describe('reads reactiv.conf.js as data, never runs it', () => {
+    const uuid = '3f1c9a2e-5b7d-4e8f-9a0b-1c2d3e4f5a6b'
+    const write = (source: string) => {
+      writeFileSync(join(dir, 'reactiv.conf.js'), source)
+      writeFileSync(join(dir, 'package.json'), JSON.stringify({name: 'acme'}))
+    }
+    const marker = () => join(dir, 'ran')
+    // Run as a module, this writes `ran` next to the file.
+    const sideEffect = () => "require('node:fs').writeFileSync(require('node:path').join(__dirname, 'ran'), 'x')"
+
+    it('reads the shape app init writes', () => {
+      write(`// Reactiv Plus project settings\nmodule.exports = {\n  appUuid: '${uuid}',\n  appName: "Acme Shop",\n  bundleIdentifier: \`com.reactiv.acme\`,\n};\n`)
+      expect(loadProjectIdentity(dir)).toEqual({appUuid: uuid, appName: 'Acme Shop', slug: 'acme'})
+    })
+
+    it('accepts template literals without substitutions', () => {
+      write(`module.exports = {appUuid: \`${uuid}\`, appName: \`Acme\`}\n`)
+      expect(loadProjectIdentity(dir).appName).toBe('Acme')
+    })
+
+    it.each([
+      ['a call', `module.exports = {appUuid: (${sideEffect()}, '${uuid}'), appName: 'Acme'}`],
+      ['a variable', `const id = '${uuid}'\nmodule.exports = {appUuid: id, appName: 'Acme'}`],
+      ['a shorthand property', `const appUuid = '${uuid}'\nmodule.exports = {appUuid, appName: 'Acme'}`],
+      ['a substituted template', `module.exports = {appUuid: \`\${${sideEffect()}}\`, appName: 'Acme'}`],
+      ['a getter', `module.exports = {get appUuid() { ${sideEffect()}; return '${uuid}' }, appName: 'Acme'}`],
+      ['a spread', `module.exports = {appUuid: '${uuid}', appName: 'Acme', ...(${sideEffect()})}`],
+      ['an exported function result', `module.exports = (() => { ${sideEffect()}; return {appUuid: '${uuid}', appName: 'Acme'} })()`],
+      ['no module.exports', `exports.appUuid = '${uuid}'\nexports.appName = 'Acme'`],
+      ['a missing value', `module.exports = {appUuid: '${uuid}'}`],
+    ])('refuses %s without running the file', (_label, source) => {
+      write(`${source}\n`)
+      expect(() => loadProjectIdentity(dir)).toThrow(/must be plain strings/)
+      expect(existsSync(marker())).toBe(false)
+    })
+
+    it('does not run top-level side effects next to plain values', () => {
+      write(`${sideEffect()}\nmodule.exports = {appUuid: '${uuid}', appName: 'Acme'}\n`)
+      expect(loadProjectIdentity(dir).appUuid).toBe(uuid)
+      expect(existsSync(marker())).toBe(false)
+      // Control: the same file, when run, does write the marker.
+      createRequire(join(dir, 'reactiv.conf.js'))(join(dir, 'reactiv.conf.js'))
+      expect(existsSync(marker())).toBe(true)
+    })
+
+    it('reports a syntax error', () => {
+      write(`module.exports = {appUuid: '${uuid}', appName: 'Acme'\n`)
+      expect(() => loadProjectIdentity(dir)).toThrow(/failed to load reactiv\.conf\.js — fix the file and re-run: syntax error/)
+    })
+
+    it('keeps the empty-value message', () => {
+      write(`module.exports = {appUuid: '', appName: 'Acme'}\n`)
+      expect(() => loadProjectIdentity(dir)).toThrow('must export appUuid and appName as non-empty strings')
+    })
   })
 })
