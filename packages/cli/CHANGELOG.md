@@ -59,7 +59,7 @@
 ### Minor Changes
 
 - Add `reactiv app upgrade [--to <version>]`: moves a scaffolded project to another `@reactivapp/mobile` platform version (default: the version `reactiv app init` installs today), sets the platform-pinned `react`/`react-native` in both manifests, reinstalls with install scripts off, prints the `pod install` step and any toolchain file changes the current app template carries, and runs the project typecheck. A failed typecheck keeps the change and prints the one-command rollback.
-- The default token service endpoint is now `plus-devtools-staging.dev.reactivapp.com`. `REACTIV_VENDING_API_URL` still overrides it.
+- The default token service endpoint changed. `REACTIV_VENDING_API_URL` still overrides it.
 
 ### Patch Changes
 

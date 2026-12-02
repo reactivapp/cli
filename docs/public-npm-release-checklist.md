@@ -81,14 +81,19 @@ Registry *names* still appear: the CLI runs `npm view`/`npm pack` for `@reactiva
 
 Making this repository private again later stops every future release at the guard step, and at npm's provenance check if the guard is bypassed.
 
-Environment setup as decided for this repository: two required reviewers, "prevent self-review" on, deployment branch `main` only. Repository administrators keep the ability to bypass the environment's protection rules; the reviewer pause therefore binds everyone except administrators, by decision.
+Environment setup as it runs today: the CLI has a single publisher, so the `npmjs` environment requires reviewer approval with "prevent self-review" off, deployment branch `main` only, and repository administrators can bypass its protection rules. The reviewer pause is therefore a confirmation step, not a second person's approval. When a second person can approve releases, turn "prevent self-review" on and have the `environment-guard` job check it.
 
 One-time setup (human, in this order):
 
 - [x] npm: `@reactivapp` organisation created and owned; publishing members have two-factor authentication enforced
-- [x] GitHub: environment `npmjs` created with required reviewers (prevent self-review enabled), deployment branches limited to `main`
-- [ ] First publish credentials: npm trusted publishing is configured per package only once the package exists, so the first run uses a short-lived granular token scoped to `@reactivapp` with publish rights, stored as the `NPM_TOKEN` secret **on the `npmjs` environment** (not the repository). The workflow passes it as `NODE_AUTH_TOKEN`.
-- [ ] After the first publish: on npm, for each package, configure the trusted publisher (GitHub Actions, organisation `reactivapp`, repository `cli`, workflow `release-npmjs.yml`, environment `npmjs`) and set "require two-factor authentication and disallow tokens"; then delete the granular token on npm and the `NPM_TOKEN` environment secret. With no token present the publish step authenticates over OIDC.
+- [x] GitHub: environment `npmjs` created with required reviewers ("prevent self-review" off while there is a single publisher; administrators can bypass), deployment branches limited to `main`
+
+Both packages are on npm, so the bootstrap token used for the first publish is no longer needed. The workflow no longer reads a token: `npm publish` authenticates over OIDC (trusted publishing) only. What remains is done by hand by the owner:
+
+- [ ] npm: on both `@reactivapp/cli` and `@reactivapp/cli-ui`, the trusted publisher is configured (GitHub Actions, organisation `reactivapp`, repository `cli`, workflow `release-npmjs.yml`, environment `npmjs`)
+- [ ] npm: on both packages, "require two-factor authentication and disallow tokens" is set
+- [ ] npm: the granular token used for the first publish is deleted
+- [ ] GitHub: the `NPM_TOKEN` secret is deleted from the `npmjs` environment
 
 ## Sign-off
 
