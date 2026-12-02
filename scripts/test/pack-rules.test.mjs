@@ -32,7 +32,7 @@ const dotted = (...parts) => parts.join(dot)
 
 describe('files whitelist', () => {
   it('passes the expected CLI tarball', () => {
-    const entries = ['package.json', 'bin/run', 'dist/index.js', 'dist/commands/app/submit.js'].map(file)
+    const entries = ['package.json', 'bin/run', 'dist/index.js', 'dist/commands/app/submit.js', 'npm-shrinkwrap.json'].map(file)
     assert.deepEqual(findDisallowedEntries(entries, cli.entries), [])
   })
 
@@ -68,7 +68,7 @@ describe('files whitelist', () => {
 })
 
 describe('packed package.json', () => {
-  const good = {name: '@reactivapp/cli', files: ['dist', 'bin/run'], dependencies: {'@oclif/core': '^4.11.0', '@reactivapp/cli-ui': '0.1.0'}}
+  const good = {name: '@reactivapp/cli', files: ['dist', 'bin/run', 'npm-shrinkwrap.json'], dependencies: {'@oclif/core': '^4.11.0', '@reactivapp/cli-ui': '0.1.0'}}
 
   it('passes a clean manifest', () => {
     assert.deepEqual(checkPackedManifest(good, cli), [])

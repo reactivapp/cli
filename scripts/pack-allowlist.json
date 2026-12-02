@@ -4,12 +4,14 @@
       "name": "@reactivapp/cli",
       "files": [
         "bin/run",
-        "dist"
+        "dist",
+        "npm-shrinkwrap.json"
       ],
       "entries": [
         "package.json",
         "bin/run",
         "dist/**/*.js",
+        "npm-shrinkwrap.json",
         "LICENSE",
         "README.md"
       ]

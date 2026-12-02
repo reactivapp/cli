@@ -4,6 +4,9 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    # Wait before proposing a release, so a compromised one has time to be pulled.
+    cooldown:
+      default-days: 3
   - package-ecosystem: npm
     directory: /
     schedule:
@@ -12,6 +15,10 @@ updates:
       development:
         dependency-type: development
     open-pull-requests-limit: 5
+    # Longer than pnpm's minimumReleaseAge (one day), so a proposed version
+    # always installs.
+    cooldown:
+      default-days: 3
     # A major bump of a build or test tool is a decision, not a chore.
     ignore:
       - dependency-name: '*'
