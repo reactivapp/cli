@@ -1,5 +1,12 @@
 # @reactivapp/cli
 
+## 0.11.1
+
+### Patch Changes
+
+- 2b9c7cf: The published CLI now carries its third-party code, compiled in at build time from the versions it was tested with, so installing it resolves nothing from the registry except `typescript`, pinned to an exact version. npm, pnpm, yarn and bun all install the same code. The licences of the compiled-in packages ship in `dist/THIRD_PARTY_NOTICES.txt`. `@reactivapp/cli-ui` is no longer installed alongside the CLI. Commands and output are unchanged.
+- 0203285: The CLI now reads the project's app id and name from `reactiv.conf.js` without running the file. The file must contain only the settings object, `module.exports = {...}`, with `appUuid` and `appName` as plain strings, as `reactiv app init` writes it. Anything else, such as extra statements, computed values, variables or function calls, is refused with a message saying how to fix it.
+
 ## 0.11.0
 
 ### Minor Changes
