@@ -73,13 +73,32 @@ describe('project identity', () => {
       expect(existsSync(marker())).toBe(false)
     })
 
-    it('does not run top-level side effects next to plain values', () => {
-      write(`${sideEffect()}\nmodule.exports = {appUuid: '${uuid}', appName: 'Acme'}\n`)
+    it('allows a leading use strict directive', () => {
+      write(`'use strict'\nmodule.exports = {appUuid: '${uuid}', appName: 'Acme'}\n`)
       expect(loadProjectIdentity(dir).appUuid).toBe(uuid)
+    })
+
+    it('refuses top-level side effects next to plain values without running them', () => {
+      write(`${sideEffect()}\nmodule.exports = {appUuid: '${uuid}', appName: 'Acme'}\n`)
+      expect(() => loadProjectIdentity(dir)).toThrow(/must contain only the module\.exports = \{\.\.\.\} assignment/)
       expect(existsSync(marker())).toBe(false)
       // Control: the same file, when run, does write the marker.
       createRequire(join(dir, 'reactiv.conf.js'))(join(dir, 'reactiv.conf.js'))
       expect(existsSync(marker())).toBe(true)
+    })
+
+    const plain = `module.exports = {appUuid: '${uuid}', appName: 'Acme'}`
+    it.each([
+      ['a second assignment in a block', `${plain}\nif (true) { ${sideEffect()}; module.exports = {appUuid: 'other', appName: 'Acme'} }`],
+      ['a second assignment in a function', `${plain}\n;(function () { ${sideEffect()}; module.exports = {appUuid: 'other', appName: 'Acme'} })()`],
+      ['a property assignment on module.exports', `${plain}\nmodule.exports.appUuid = (${sideEffect()}, 'other')`],
+      ['Object.assign on module.exports', `${plain}\nObject.assign(module.exports, (${sideEffect()}, {appUuid: 'other'}))`],
+      ['an exports property assignment', `${plain}\nexports.appUuid = (${sideEffect()}, 'other')`],
+      ['use strict after the assignment', `${plain}\n'use strict'`],
+    ])('refuses %s without running the file', (_label, source) => {
+      write(`${source}\n`)
+      expect(() => loadProjectIdentity(dir)).toThrow(/must contain only the module\.exports = \{\.\.\.\} assignment/)
+      expect(existsSync(marker())).toBe(false)
     })
 
     it('reports a syntax error', () => {

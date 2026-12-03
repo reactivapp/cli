@@ -40,21 +40,22 @@ const MUST_BE_STRINGS = `the CLI reads ${PROJECT_CONFIG} as data and never runs 
 const isModuleExports = (node: ts.Expression): boolean =>
   ts.isPropertyAccessExpression(node) && ts.isIdentifier(node.expression) && node.expression.text === 'module' && node.name.text === 'exports'
 
-// The object literal assigned to `module.exports` at the top level, read from
-// the parse tree; nothing in the file is executed.
+const isUseStrict = (statement: ts.Statement): boolean =>
+  ts.isExpressionStatement(statement) && ts.isStringLiteral(statement.expression) && statement.expression.text === 'use strict'
+
+// The file is data: its only statement (after an optional 'use strict') is
+// `module.exports = {...}`. Read from the parse tree; nothing is executed.
 const exportedObject = (sourceFile: ts.SourceFile): ts.ObjectLiteralExpression => {
-  const objects: ts.ObjectLiteralExpression[] = []
-  for (const statement of sourceFile.statements) {
-    if (!ts.isExpressionStatement(statement)) continue
-    const expression = statement.expression
-    if (!ts.isBinaryExpression(expression) || expression.operatorToken.kind !== ts.SyntaxKind.EqualsToken || !isModuleExports(expression.left)) continue
-    let value = expression.right
-    while (ts.isParenthesizedExpression(value)) value = value.expression
-    if (!ts.isObjectLiteralExpression(value)) throw new Error(`module.exports is not an object literal — ${MUST_BE_STRINGS}`)
-    objects.push(value)
+  const statements = sourceFile.statements.filter((statement, index) => !(index === 0 && isUseStrict(statement)))
+  const only = statements.length === 1 ? statements[0] : undefined
+  const expression = only && ts.isExpressionStatement(only) ? only.expression : undefined
+  if (!expression || !ts.isBinaryExpression(expression) || expression.operatorToken.kind !== ts.SyntaxKind.EqualsToken || !isModuleExports(expression.left)) {
+    throw new Error(`${PROJECT_CONFIG} must contain only the module.exports = {...} assignment, with no other statements — ${MUST_BE_STRINGS}`)
   }
-  if (objects.length !== 1) throw new Error(`${PROJECT_CONFIG} must assign module.exports exactly once — ${MUST_BE_STRINGS}`)
-  return objects[0]
+  let value = expression.right
+  while (ts.isParenthesizedExpression(value)) value = value.expression
+  if (!ts.isObjectLiteralExpression(value)) throw new Error(`module.exports is not an object literal — ${MUST_BE_STRINGS}`)
+  return value
 }
 
 const stringProperty = (object: ts.ObjectLiteralExpression, key: string): string => {
