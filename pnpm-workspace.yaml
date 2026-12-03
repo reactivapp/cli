@@ -1,2 +1,6 @@
 packages:
   - packages/*
+
+# Refuse to resolve a version published less than a day ago (minutes). A
+# compromised release is usually caught and pulled within hours.
+minimumReleaseAge: 1440
