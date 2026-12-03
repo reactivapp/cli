@@ -32,6 +32,8 @@ Before the first publish of a new version, walk through [the release checklist](
 
 Partial publish recovery: if cli-ui lands and the CLI step fails, fix the cause and re-run the workflow; cli-ui is skipped as already published. A cli-ui version with no matching CLI is inert: the CLI carries its own compiled-in copy of cli-ui and does not install the published package. Never unpublish: npm burns the version number anyway.
 
+A cli-ui change reaches CLI users only through a CLI release, because the CLI compiles cli-ui in. Changesets does not bump a package for a devDependency change, so add a changeset for `@reactivapp/cli` alongside every cli-ui change.
+
 ## What runs where
 
 | Check | Pull requests | `main` | Before publish |

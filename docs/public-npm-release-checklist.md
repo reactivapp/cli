@@ -59,7 +59,7 @@ Registry *names* still appear: the CLI runs `npm view`/`npm pack` for `@reactiva
 - `@oclif/core` has no update-check or telemetry of its own. The plugins that add them are not installed.
 - Dependency confusion: once `@reactivapp` is owned on npm, nobody else can publish a same-named `@reactivapp/*` package there.
 
-- [ ] `pnpm audit --prod` run on the release commit; any advisory is triaged here before publishing
+- [ ] `pnpm audit` run on the release commit; any advisory is triaged here before publishing. Not `--prod`: the third-party code the CLI ships is compiled in from devDependencies (`@oclif/core`, cli-ui, `ink`, `react` and theirs), which `--prod` leaves out.
 - [ ] No package in the production closure declares a `preinstall`, `install` or `postinstall` script (the pack gate checks the published packages themselves; this covers their closure):
 
   ```bash

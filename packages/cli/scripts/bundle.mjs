@@ -38,7 +38,7 @@ const common = {
   metafile: true,
   logLevel: 'warning',
   logOverride: {
-    // src/lib/project.ts requires the merchant's own app.config.js by path on
+    // src/lib/project.ts requires the merchant's own reactiv.conf.js by path on
     // purpose; it must stay a runtime require.
     'unsupported-require-call': 'silent',
   },
