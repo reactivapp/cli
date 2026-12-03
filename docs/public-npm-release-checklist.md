@@ -1,6 +1,6 @@
 # Public npm release checklist
 
-The sign-off gate before a version of `@reactivapp/cli` and `@reactivapp/cli-ui` is published to the public npm registry. Once published, the code is world-readable forever (npm unpublish is time-limited and leaves the version number burned), so every box below needs a human tick before a `Release to npmjs` run with `publish` ticked. The gate covers **both** packages: cli-ui is the CLI's runtime render layer, and a credential-free `npm i -g @reactivapp/cli` can only install if it is public too.
+The sign-off gate before a version of `@reactivapp/cli` and `@reactivapp/cli-ui` is published to the public npm registry. Once published, the code is world-readable forever (npm unpublish is time-limited and leaves the version number burned), so every box below needs a human tick before a `Release to npmjs` run with `publish` ticked. The gate covers **both** packages. cli-ui is compiled into the CLI and no longer installed with it, but it is still published.
 
 Automated checks back most rows. The reviewer's job is to confirm they ran, read their output, and decide the items marked **decision**.
 
@@ -12,7 +12,7 @@ Expected tarball contents (`pnpm pack:inspect` prints the live listing):
 
 | Package | Entries |
 | --- | --- |
-| `@reactivapp/cli` | `package.json`, `README.md`, `LICENSE`, `bin/run`, `dist/index.js`, `dist/commands/{login,logout,whoami}.js`, `dist/commands/app/{init,run,submit,upgrade}.js`, `dist/lib/*.js`, `dist/lib/auth/*.js` |
+| `@reactivapp/cli` | `package.json`, `README.md`, `LICENSE`, `bin/run`, `dist/index.js`, `dist/ui.mjs`, `dist/THIRD_PARTY_NOTICES.txt` |
 | `@reactivapp/cli-ui` | `package.json`, `README.md`, `LICENSE`, `dist/{index,render-once,tokens}.{js,d.ts}`, `dist/components/Banner.{js,d.ts}` |
 
 No TypeScript source, source maps, tests, config files, `.npmrc`, or repository docs ship. `LICENSE` is the repository's license file; pnpm adds it to every package tarball. The gate also fails when a file the manifest points at (`main`, `types`, `bin`, `exports`) is missing from the tarball.
@@ -35,27 +35,27 @@ Automated: the pack inspection extracts each tarball and matches every line agai
 
 Automated: the pack inspection pulls every URL host, bare domain, and IPv4 literal out of each shipped file and fails on any host not listed in `scripts/pack-allowlist.json` `allowedHosts`. Bare hostnames without a scheme are recognised by a fixed TLD list, and IPv6 only in bracketed form, so the manual read in section 2 covers anything more exotic. It also rejects internal infrastructure markers even when a URL is assembled at runtime: the cloud provider and registry service names, the private-network host suffix, and the account-qualified registry domain prefix (the pattern is `INTERNAL_ENDPOINT` in `scripts/lib/pack-rules.mjs`).
 
-Every host in shipped code today (informational snapshot; the enforced source of truth is `allowedHosts` in `scripts/pack-allowlist.json`):
+Every host in our own shipped code today (informational snapshot; the enforced source of truth is `allowedHosts` in `scripts/pack-allowlist.json`, which also lists, with a reason each, the hosts and host-shaped strings in the compiled-in third-party code and in `dist/THIRD_PARTY_NOTICES.txt`):
 
 | Host | Where | Why it is there |
 | --- | --- | --- |
-| `127.0.0.1` | `dist/commands/app/run.js`, `dist/lib/auth/vending-client.js` | `reactiv app run` checks whether a Metro dev server already holds port 8081 on the developer's own machine; the token-service client accepts a plain-http `REACTIV_VENDING_API_URL` override only on loopback (mock servers) |
-| `[::1]` | `dist/lib/auth/vending-client.js` | IPv6 loopback literal for the same plain-http mock-server override |
-| `plus-devtools.reactivapp.com` | `dist/lib/auth/vending-client.js` | The token service the CLI uses by default (`DEFAULT_VENDING_API_URL`); by default the only service the CLI sends the API key to, the `REACTIV_VENDING_API_URL` override being the one way to change that. Other environments are reached through the `REACTIV_VENDING_API_URL` override |
+| `127.0.0.1` | `dist/index.js` | `reactiv app run` checks whether a Metro dev server already holds port 8081 on the developer's own machine; the token-service client accepts a plain-http `REACTIV_VENDING_API_URL` override only on loopback (mock servers) |
+| `[::1]` | `dist/index.js` | IPv6 loopback literal for the same plain-http mock-server override |
+| `plus-devtools.reactivapp.com` | `dist/index.js` | The token service the CLI uses by default (`DEFAULT_VENDING_API_URL`); by default the only service the CLI sends the API key to, the `REACTIV_VENDING_API_URL` override being the one way to change that. Other environments are reached through the `REACTIV_VENDING_API_URL` override |
 | `github.com` | `package.json` `repository` | npm provenance requires the repository URL to match the publishing repository |
 
-No registry URL ships in the CLI: both registry URLs come from the token service's response, and the CLI writes a token only after checking each one is an https endpoint on the expected registry host shape. That check needs a generic host pattern (it names no account, domain or region), which the internal-infrastructure rule would otherwise flag; the exact pattern literal and its refusal message are the two entries in `allowedLiterals` in `scripts/pack-allowlist.json`. Only those exact strings are exempt; the same markers anywhere else still fail the gate.
+No registry URL ships in the CLI: both registry URLs come from the token service's response, and the CLI writes a token only after checking each one is an https endpoint on the expected registry host shape. That check needs a generic host pattern (it names no account, domain or region), which the internal-infrastructure rule would otherwise flag; the exact pattern literal and its refusal message are our two entries in `allowedLiterals` in `scripts/pack-allowlist.json`; the others are template strings in the compiled-in third-party code. Only those exact strings are exempt; the same markers anywhere else still fail the gate.
 
 Registry *names* still appear: the CLI runs `npm view`/`npm pack` for `@reactivapp/mobile` and `@reactivapp/app-template`. These are package names resolved through the developer's own npm config. They are not endpoints, and the packages stay in Reactiv's private registry.
 
-- [ ] Pack inspection reports no endpoint problems; the table above matches `allowedHosts`, and `allowedLiterals` holds only the registry host-shape check and its message
+- [ ] Pack inspection reports no endpoint problems; the table above matches `allowedHosts`, and every `allowedLiterals` entry beyond the registry host-shape check and its message is a third-party template string with a reason
 - [ ] **decision** — scope routing: developers whose `.npmrc` maps `@reactivapp:registry` to Reactiv's private registry will resolve `@reactivapp/cli` from there, not from npm, inside that config. Confirm this is acceptable, or document `npm i -g @reactivapp/cli --registry https://registry.npmjs.org/` for day zero.
 
 ## 4. Dependencies
 
-- Direct runtime deps: `@oclif/core`, `typescript`, `@reactivapp/cli-ui` (workspace, published alongside); cli-ui: `ink`, `react`.
+- The one runtime dependency is `typescript`, pinned to an exact version (it has no dependencies of its own). `@oclif/core`, cli-ui, `ink`, `react` and their dependencies are compiled into `dist/` at build time from the versions in `pnpm-lock.yaml`.
 - `typescript` is a runtime dependency on purpose. `reactiv app submit` uses the compiler API as a parser for the entry-point and import checks. It is the heaviest part of the install.
-- `ink` depends on `ws` for its optional React DevTools bridge. It only activates when `DEV=true` and the optional peer `react-devtools-core` is installed, and it connects to localhost. Neither the CLI nor cli-ui sets either.
+- `ink`'s optional React DevTools bridge (and `ws`, which it needs) is left out of the build; with `DEV=true` ink prints its usual hint that `react-devtools-core` is missing.
 - `@oclif/core` has no update-check or telemetry of its own. The plugins that add them are not installed.
 - Dependency confusion: once `@reactivapp` is owned on npm, nobody else can publish a same-named `@reactivapp/*` package there.
 
