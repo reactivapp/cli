@@ -48,7 +48,7 @@ No registry URL ships in the CLI: both registry URLs come from the token service
 
 Registry *names* still appear: the CLI runs `npm view`/`npm pack` for `@reactivapp/mobile` and `@reactivapp/app-template`. These are package names resolved through the developer's own npm config. They are not endpoints, and the packages stay in Reactiv's private registry.
 
-- [ ] Pack inspection reports no endpoint problems; the table above matches `allowedHosts`, and every `allowedLiterals` entry beyond the registry host-shape check and its message is a third-party template string with a reason
+- [ ] Pack inspection reports no endpoint problems; every host in the table above is in `allowedHosts` (which also holds the reviewed third-party entries), and every `allowedLiterals` entry beyond the registry host-shape check and its message is a third-party template string with a reason
 - [ ] **decision** — scope routing: developers whose `.npmrc` maps `@reactivapp:registry` to Reactiv's private registry will resolve `@reactivapp/cli` from there, not from npm, inside that config. Confirm this is acceptable, or document `npm i -g @reactivapp/cli --registry https://registry.npmjs.org/` for day zero.
 
 ## 4. Dependencies
