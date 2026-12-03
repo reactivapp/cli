@@ -5,10 +5,6 @@
 // the tarball holds anything outside the files whitelist, a secret-pattern
 // match, or a hostname that is not on the allowed list.
 //
-// The CLI ships an npm-shrinkwrap.json (scripts/cli-shrinkwrap.mjs) so npm
-// installs the dependency versions pnpm-lock.yaml resolved; it is written here,
-// before packing, so every inspected or released tarball carries a fresh one.
-//
 // Usage: node scripts/pack-inspect.mjs [--out <dir>]
 // With --out, the inspected tarballs and a SHA256SUMS file are left in <dir>
 // so a release job can publish exactly these bytes.
@@ -57,8 +53,6 @@ const walkFiles = dir =>
     const full = path.join(dir, entry.name)
     return entry.isDirectory() ? walkFiles(full) : [full]
   })
-
-run('node', [path.join(repoRoot, 'scripts/cli-shrinkwrap.mjs')], repoRoot)
 
 const sums = []
 const failures = []

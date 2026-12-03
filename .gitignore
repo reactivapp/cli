@@ -4,5 +4,3 @@ dist/
 .DS_Store
 oclif.manifest.json
 .npmrc
-# Written at pack time by scripts/cli-shrinkwrap.mjs
-packages/cli/npm-shrinkwrap.json

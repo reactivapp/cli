@@ -18,8 +18,7 @@
   "main": "dist/index.js",
   "files": [
     "bin/run",
-    "dist",
-    "npm-shrinkwrap.json"
+    "dist"
   ],
   "engines": {
     "node": ">=24"
