@@ -24,19 +24,20 @@
     "node": ">=24"
   },
   "scripts": {
-    "build": "tsc -p tsconfig.json",
+    "build": "node scripts/bundle.mjs",
     "lint": "eslint src test",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "vitest run"
   },
   "dependencies": {
-    "@oclif/core": "^4.11.0",
-    "@reactivapp/cli-ui": "workspace:*",
-    "typescript": "^5.9.0"
+    "typescript": "5.9.3"
   },
   "devDependencies": {
+    "@oclif/core": "^4.11.0",
+    "@reactivapp/cli-ui": "workspace:*",
     "@types/ini": "^4.1.1",
     "@types/node": "^24.13.3",
+    "esbuild": "0.28.2",
     "eslint": "^9.34.0",
     "ini": "^5.0.0",
     "typescript-eslint": "^8.40.0",

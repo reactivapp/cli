@@ -14,22 +14,25 @@ importers:
 
   packages/cli:
     dependencies:
+      typescript:
+        specifier: 5.9.3
+        version: 5.9.3
+    devDependencies:
       '@oclif/core':
         specifier: ^4.11.0
         version: 4.14.0
       '@reactivapp/cli-ui':
         specifier: workspace:*
         version: link:../cli-ui
-      typescript:
-        specifier: ^5.9.0
-        version: 5.9.3
-    devDependencies:
       '@types/ini':
         specifier: ^4.1.1
         version: 4.1.1
       '@types/node':
         specifier: ^24.13.3
         version: 24.19.2
+      esbuild:
+        specifier: 0.28.2
+        version: 0.28.2
       eslint:
         specifier: ^9.34.0
         version: 9.39.5

@@ -9,7 +9,9 @@
       "entries": [
         "package.json",
         "bin/run",
-        "dist/**/*.js",
+        "dist/index.js",
+        "dist/ui.mjs",
+        "dist/THIRD_PARTY_NOTICES.txt",
         "LICENSE",
         "README.md"
       ]
@@ -44,6 +46,86 @@
     {
       "host": "github.com",
       "reason": "package.json repository field; npm provenance requires it to match the publishing repository"
+    },
+    {
+      "host": "react.dev",
+      "reason": "React's production error messages link to its error decoder (compiled into @reactivapp/cli dist/ui.mjs); only printed, never contacted"
+    },
+    {
+      "host": "convert.xyz",
+      "reason": "not a host: color-convert property path convert.xyz.rgb in the compiled-in oclif dependencies (dist/index.js)"
+    },
+    {
+      "host": "convert.rgb.xyz",
+      "reason": "not a host: color-convert property path in the compiled-in oclif dependencies (dist/index.js)"
+    },
+    {
+      "host": "convert.lab.xyz",
+      "reason": "not a host: color-convert property path in the compiled-in oclif dependencies (dist/index.js)"
+    },
+    {
+      "host": "iterm.app",
+      "reason": "not a host: the TERM_PROGRAM value \"iTerm.app\" that supports-color checks (dist/index.js, dist/ui.mjs)"
+    },
+    {
+      "host": "this.ca",
+      "reason": "not a host: a minified property access in yoga-layout's compiled-in WebAssembly glue (dist/ui.mjs)"
+    },
+    {
+      "host": "b.m.p.ca",
+      "reason": "not a host: a minified property access in yoga-layout's compiled-in WebAssembly glue (dist/ui.mjs)"
+    },
+    {
+      "host": "blueoakcouncil.org",
+      "reason": "third-party licence text in @reactivapp/cli dist/THIRD_PARTY_NOTICES.txt (generated from the bundled packages; never contacted): minimatch's Blue Oak licence"
+    },
+    {
+      "host": "www.apache.org",
+      "reason": "third-party licence text in @reactivapp/cli dist/THIRD_PARTY_NOTICES.txt (generated from the bundled packages; never contacted): ejs's Apache-2.0 licence"
+    },
+    {
+      "host": "gmail.com",
+      "reason": "third-party licence text in @reactivapp/cli dist/THIRD_PARTY_NOTICES.txt (generated from the bundled packages; never contacted): authors' e-mail addresses in copyright lines"
+    },
+    {
+      "host": "hey.com",
+      "reason": "third-party licence text in @reactivapp/cli dist/THIRD_PARTY_NOTICES.txt (generated from the bundled packages; never contacted): ink's author e-mail address"
+    },
+    {
+      "host": "juliangruber.com",
+      "reason": "third-party licence text in @reactivapp/cli dist/THIRD_PARTY_NOTICES.txt (generated from the bundled packages; never contacted): balanced-match's author"
+    },
+    {
+      "host": "mathiasbynens.be",
+      "reason": "third-party licence text in @reactivapp/cli dist/THIRD_PARTY_NOTICES.txt (generated from the bundled packages; never contacted): emoji-regex's author"
+    },
+    {
+      "host": "openjsf.org",
+      "reason": "third-party licence text in @reactivapp/cli dist/THIRD_PARTY_NOTICES.txt (generated from the bundled packages; never contacted): es-toolkit's copyright line (lodash heritage)"
+    },
+    {
+      "host": "underscorejs.org",
+      "reason": "third-party licence text in @reactivapp/cli dist/THIRD_PARTY_NOTICES.txt (generated from the bundled packages; never contacted): es-toolkit's copyright line (lodash heritage)"
+    },
+    {
+      "host": "salesforce.com",
+      "reason": "third-party licence text in @reactivapp/cli dist/THIRD_PARTY_NOTICES.txt (generated from the bundled packages; never contacted): @oclif/core's copyright line"
+    },
+    {
+      "host": "sindresorhus.com",
+      "reason": "third-party licence text in @reactivapp/cli dist/THIRD_PARTY_NOTICES.txt (generated from the bundled packages; never contacted): author of many of the small terminal packages"
+    },
+    {
+      "host": "talmage.io",
+      "reason": "third-party licence text in @reactivapp/cli dist/THIRD_PARTY_NOTICES.txt (generated from the bundled packages; never contacted): stack-utils' author e-mail address"
+    },
+    {
+      "host": "vadimdemedes.com",
+      "reason": "third-party licence text in @reactivapp/cli dist/THIRD_PARTY_NOTICES.txt (generated from the bundled packages; never contacted): ink's and its helpers' author"
+    },
+    {
+      "host": "vision-media.ca",
+      "reason": "third-party licence text in @reactivapp/cli dist/THIRD_PARTY_NOTICES.txt (generated from the bundled packages; never contacted): debug's author e-mail address"
     }
   ],
   "allowedLiterals": [
@@ -54,6 +136,14 @@
     {
       "literal": "registry URL outside CodeArtifact",
       "reason": "the refusal message printed when a vended registry URL fails that host-shape check"
+    },
+    {
+      "literal": "`https://${bucket}.s3.amazonaws.com`",
+      "reason": "@oclif/core's default host template for CLIs that self-update from an S3 bucket (oclif.update.s3); this CLI configures no bucket, so the template is never filled or contacted. Compiled into dist/index.js"
+    },
+    {
+      "literal": "`file://${cwd()}/`",
+      "reason": "ink strips this prefix from stack-trace paths; a template, not a host. Compiled into dist/ui.mjs"
     }
   ]
 }

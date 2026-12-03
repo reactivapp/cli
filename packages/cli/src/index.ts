@@ -15,3 +15,7 @@ export const COMMANDS = {
   logout: Logout,
   whoami: Whoami,
 }
+
+// bin/run starts the CLI through this export, so it uses the copy of oclif
+// compiled into this file.
+export {execute} from '@oclif/core'

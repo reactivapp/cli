@@ -30,7 +30,9 @@ Actions → **Release to npmjs** → Run workflow on `main` with `publish` ticke
 
 Before the first publish of a new version, walk through [the release checklist](public-npm-release-checklist.md). It also holds the one-time account and environment setup.
 
-Partial publish recovery: if cli-ui lands and the CLI step fails, fix the cause and re-run the workflow; cli-ui is skipped as already published. A cli-ui version with no matching CLI is inert, since nothing installs it except the CLI. Never unpublish: npm burns the version number anyway.
+Partial publish recovery: if cli-ui lands and the CLI step fails, fix the cause and re-run the workflow; cli-ui is skipped as already published. A cli-ui version with no matching CLI is inert: the CLI carries its own compiled-in copy of cli-ui and does not install the published package. Never unpublish: npm burns the version number anyway.
+
+A cli-ui change reaches CLI users only through a CLI release, because the CLI compiles cli-ui in. Changesets does not bump a package for a devDependency change, so add a changeset for `@reactivapp/cli` alongside every cli-ui change.
 
 ## What runs where
 

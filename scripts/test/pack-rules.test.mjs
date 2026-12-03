@@ -32,7 +32,7 @@ const dotted = (...parts) => parts.join(dot)
 
 describe('files whitelist', () => {
   it('passes the expected CLI tarball', () => {
-    const entries = ['package.json', 'bin/run', 'dist/index.js', 'dist/commands/app/submit.js'].map(file)
+    const entries = ['package.json', 'bin/run', 'dist/index.js', 'dist/ui.mjs', 'dist/THIRD_PARTY_NOTICES.txt', 'LICENSE', 'README.md'].map(file)
     assert.deepEqual(findDisallowedEntries(entries, cli.entries), [])
   })
 
