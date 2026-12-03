@@ -88,12 +88,12 @@ One-time setup (human, in this order):
 - [x] npm: `@reactivapp` organisation created and owned; publishing members have two-factor authentication enforced
 - [x] GitHub: environment `npmjs` created with required reviewers ("prevent self-review" off while there is a single publisher; administrators can bypass), deployment branches limited to `main`
 
-Both packages are on npm, so the bootstrap token used for the first publish is no longer needed. The workflow no longer reads a token: `npm publish` authenticates over OIDC (trusted publishing) only. What remains is done by hand by the owner:
+Both packages are on npm and the bootstrap token used for the first publish has been deleted. Publishing authenticates over OIDC (trusted publishing) only; the workflow reads no token.
 
-- [ ] npm: on both `@reactivapp/cli` and `@reactivapp/cli-ui`, the trusted publisher is configured (GitHub Actions, organisation `reactivapp`, repository `cli`, workflow `release-npmjs.yml`, environment `npmjs`)
-- [ ] npm: on both packages, "require two-factor authentication and disallow tokens" is set
-- [ ] npm: the granular token used for the first publish is deleted
-- [ ] GitHub: the `NPM_TOKEN` secret is deleted from the `npmjs` environment
+- [x] npm: on both `@reactivapp/cli` and `@reactivapp/cli-ui`, the trusted publisher is configured (GitHub Actions, organisation `reactivapp`, repository `cli`, workflow `release-npmjs.yml`, environment `npmjs`)
+- [x] npm: on both packages, "require two-factor authentication and disallow tokens" is set
+- [x] npm: the granular token used for the first publish is deleted
+- [x] GitHub: the `NPM_TOKEN` secret is deleted from the `npmjs` environment
 
 ## Sign-off
 
