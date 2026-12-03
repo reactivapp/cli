@@ -9,10 +9,6 @@
       "reason": "IPv6 loopback literal for the same plain-http mock-server override"
     },
     {
-      "host": "plus-devtools-staging.dev.reactivapp.com",
-      "reason": "the earlier default hostname of the Reactiv token service, named in the changelog"
-    },
-    {
       "host": "plus-devtools.reactivapp.com",
       "reason": "the Reactiv token service the CLI talks to by default"
     },

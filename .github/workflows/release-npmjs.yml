@@ -175,10 +175,6 @@ jobs:
       # shipping without an attestation, if provenance cannot be generated.
       - name: Publish with provenance
         working-directory: tarballs
-        env:
-          # Empty unless a granular token is stored on the npmjs environment;
-          # with trusted publishing configured npm authenticates over OIDC.
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
         run: |
           set -euo pipefail
           # cli-ui first: the CLI depends on it.
