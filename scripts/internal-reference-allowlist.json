@@ -67,6 +67,90 @@
     {
       "host": "reactivapp.com",
       "reason": "the company domain, named in allowedAuthorDomains"
+    },
+    {
+      "host": "react.dev",
+      "reason": "named in scripts/pack-allowlist.json, which lists what the compiled-in third-party code and its licence notices contain"
+    },
+    {
+      "host": "convert.xyz",
+      "reason": "named in scripts/pack-allowlist.json, which lists what the compiled-in third-party code and its licence notices contain"
+    },
+    {
+      "host": "convert.rgb.xyz",
+      "reason": "named in scripts/pack-allowlist.json, which lists what the compiled-in third-party code and its licence notices contain"
+    },
+    {
+      "host": "convert.lab.xyz",
+      "reason": "named in scripts/pack-allowlist.json, which lists what the compiled-in third-party code and its licence notices contain"
+    },
+    {
+      "host": "iterm.app",
+      "reason": "named in scripts/pack-allowlist.json, which lists what the compiled-in third-party code and its licence notices contain"
+    },
+    {
+      "host": "this.ca",
+      "reason": "named in scripts/pack-allowlist.json, which lists what the compiled-in third-party code and its licence notices contain"
+    },
+    {
+      "host": "b.m.p.ca",
+      "reason": "named in scripts/pack-allowlist.json, which lists what the compiled-in third-party code and its licence notices contain"
+    },
+    {
+      "host": "blueoakcouncil.org",
+      "reason": "named in scripts/pack-allowlist.json, which lists what the compiled-in third-party code and its licence notices contain"
+    },
+    {
+      "host": "www.apache.org",
+      "reason": "named in scripts/pack-allowlist.json, which lists what the compiled-in third-party code and its licence notices contain"
+    },
+    {
+      "host": "gmail.com",
+      "reason": "named in scripts/pack-allowlist.json, which lists what the compiled-in third-party code and its licence notices contain"
+    },
+    {
+      "host": "hey.com",
+      "reason": "named in scripts/pack-allowlist.json, which lists what the compiled-in third-party code and its licence notices contain"
+    },
+    {
+      "host": "juliangruber.com",
+      "reason": "named in scripts/pack-allowlist.json, which lists what the compiled-in third-party code and its licence notices contain"
+    },
+    {
+      "host": "mathiasbynens.be",
+      "reason": "named in scripts/pack-allowlist.json, which lists what the compiled-in third-party code and its licence notices contain"
+    },
+    {
+      "host": "openjsf.org",
+      "reason": "named in scripts/pack-allowlist.json, which lists what the compiled-in third-party code and its licence notices contain"
+    },
+    {
+      "host": "underscorejs.org",
+      "reason": "named in scripts/pack-allowlist.json, which lists what the compiled-in third-party code and its licence notices contain"
+    },
+    {
+      "host": "salesforce.com",
+      "reason": "named in scripts/pack-allowlist.json, which lists what the compiled-in third-party code and its licence notices contain"
+    },
+    {
+      "host": "sindresorhus.com",
+      "reason": "named in scripts/pack-allowlist.json, which lists what the compiled-in third-party code and its licence notices contain"
+    },
+    {
+      "host": "talmage.io",
+      "reason": "named in scripts/pack-allowlist.json, which lists what the compiled-in third-party code and its licence notices contain"
+    },
+    {
+      "host": "vadimdemedes.com",
+      "reason": "named in scripts/pack-allowlist.json, which lists what the compiled-in third-party code and its licence notices contain"
+    },
+    {
+      "host": "vision-media.ca",
+      "reason": "named in scripts/pack-allowlist.json, which lists what the compiled-in third-party code and its licence notices contain"
+    },
+    {
+      "host": "s3.amazonaws.com",
+      "reason": "the host inside the @oclif/core template literal exempted in scripts/pack-allowlist.json; the AWS marker rule still fails on any line not listed in allowedMarkerLines"
     }
   ],
   "restrictedUrlHosts": [
@@ -174,6 +258,16 @@
       "path": "scripts/pack-allowlist.json",
       "line": "\"literal\": \"registry URL outside CodeArtifact\",",
       "reason": "the refusal message the tarball inspection exempts"
+    },
+    {
+      "path": "scripts/pack-allowlist.json",
+      "line": "\"literal\": \"`https://${bucket}.s3.amazonaws.com`\",",
+      "reason": "the exact @oclif/core template literal the tarball inspection exempts"
+    },
+    {
+      "path": "scripts/internal-reference-allowlist.json",
+      "line": "\"host\": \"s3.amazonaws.com\",",
+      "reason": "the allowed-hosts entry for that same template's host"
     }
   ],
   "allowedAuthorDomains": [
