@@ -156,7 +156,7 @@ describe('app upgrade against a mock vending API and a fixture registry', () => 
     const error = flat(failed.errorText)
     expect(error).toContain(`Upgraded @reactivapp/mobile ${A} → ${B}`)
     expect(error).toContain('npm run typecheck exited with 2. Fix the errors printed above in src/, then run: npm run typecheck')
-    const forward = error.indexOf('When npm run typecheck passes: cd app/ios && pod install, then reactiv app run ios')
+    const forward = error.indexOf('When npm run typecheck passes: reactiv app run ios')
     const undo = error.indexOf(`To undo the upgrade instead: reactiv app upgrade --to ${A}`)
     expect(forward).toBeGreaterThan(error.indexOf('Fix the errors printed above'))
     expect(undo).toBeGreaterThan(forward)

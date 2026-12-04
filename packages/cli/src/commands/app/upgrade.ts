@@ -210,7 +210,7 @@ export class AppUpgrade extends Command {
         [
           `Upgraded ${versions}, but the project needs a fix before it runs:`,
           ...failures.map(failure => `  ${failure.split('\n').join('\n  ')}`),
-          `  When npm run typecheck passes: ${POD_STEP}, then reactiv app run ios`,
+          `  When npm run typecheck passes: reactiv app run ios`,
           `  To undo the upgrade instead: ${rollback}`,
         ].join('\n'),
       )
@@ -218,7 +218,7 @@ export class AppUpgrade extends Command {
     renderSuccess({
       headline: `Upgraded to @reactivapp/mobile@${trio['@reactivapp/mobile']}`,
       body: summary,
-      nextSteps: [POD_STEP, 'reactiv app run ios'],
+      nextSteps: ['reactiv app run ios'],
     })
   }
 }

@@ -85,8 +85,8 @@ The upgrade is applied and stays in place; the output says what to do next:
 ```
 Upgraded @reactivapp/mobile 2612.1.2 → 2612.4.1 (react 19.3.0, react-native 0.88.0), but the project needs a fix before it runs:
   npm run typecheck exited with 1. Fix the errors printed above in src/, then run: npm run typecheck
-  When npm run typecheck passes: cd app/ios && pod install, then reactiv app run ios
+  When npm run typecheck passes: reactiv app run ios
   To undo the upgrade instead: reactiv app upgrade --to 2612.1.2
 ```
 
-Fix the type errors in `src/` and run `npm run typecheck` until it passes, then do the native step and run the app. To go back to the previous version instead, run the command on the last line.
+Fix the type errors in `src/` and run `npm run typecheck` until it passes, then run the app (`reactiv app run ios` runs `pod install` itself). To go back to the previous version instead, run the command on the last line.
