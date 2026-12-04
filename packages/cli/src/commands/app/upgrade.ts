@@ -195,31 +195,30 @@ export class AppUpgrade extends Command {
       if (typeof scripts.typecheck === 'string') {
         this.log('Running the project typecheck (npm run typecheck)…')
         const result = await runTee('npm', ['run', 'typecheck'], {cwd: projectRoot, env: npmEnv()})
-        if (result.status !== 0) failures.push(`npm run typecheck exited with ${result.status} — the errors are printed above`)
+        if (result.status !== 0) failures.push(`npm run typecheck exited with ${result.status}. Fix the errors printed above in src/, then run: npm run typecheck`)
       } else {
         failures.push('package.json has no "typecheck" script, so the upgrade could not be checked — add the script the template ships (listed above) and run `npm run typecheck`')
       }
     } catch (error) {
-      failures.push(`the typecheck could not run: ${error instanceof Error ? error.message : String(error)}`)
+      failures.push(`the typecheck could not run: ${error instanceof Error ? error.message : String(error)} — fix that, then run: npm run typecheck`)
     }
 
-    const summary = [
-      `@reactivapp/mobile ${previous} → ${trio['@reactivapp/mobile']} (react ${trio.react}, react-native ${trio['react-native']})`,
-      `roll back with: ${rollback}`,
-    ]
+    const versions = `@reactivapp/mobile ${previous} → ${trio['@reactivapp/mobile']} (react ${trio.react}, react-native ${trio['react-native']})`
+    const summary = [versions, `roll back with: ${rollback}`]
     if (failures.length > 0) {
       this.error(
         [
-          `upgrade applied, but the project does not check clean on @reactivapp/mobile@${trio['@reactivapp/mobile']}; the change stays in place for you to fix or roll back:`,
+          `Upgraded ${versions}, but the project needs a fix before it runs:`,
           ...failures.map(failure => `  ${failure.split('\n').join('\n  ')}`),
-          ...summary,
+          `  When npm run typecheck passes: reactiv app run ios`,
+          `  To undo the upgrade instead: ${rollback}`,
         ].join('\n'),
       )
     }
     renderSuccess({
       headline: `Upgraded to @reactivapp/mobile@${trio['@reactivapp/mobile']}`,
       body: summary,
-      nextSteps: [POD_STEP, 'reactiv app run ios'],
+      nextSteps: ['reactiv app run ios'],
     })
   }
 }
