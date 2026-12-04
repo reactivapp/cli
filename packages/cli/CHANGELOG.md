@@ -1,5 +1,11 @@
 # @reactivapp/cli
 
+## 0.11.2
+
+### Patch Changes
+
+- ee00030: Accept additional public entry points declared by the installed platform package
+
 ## 0.11.1
 
 ### Patch Changes
