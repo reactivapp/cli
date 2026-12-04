@@ -36,11 +36,11 @@
     "@oclif/core": "^4.11.0",
     "@reactivapp/cli-ui": "workspace:*",
     "@types/ini": "^4.1.1",
-    "@types/node": "^24.13.3",
+    "@types/node": "^24.19.4",
     "esbuild": "0.28.2",
     "eslint": "^9.34.0",
     "ini": "^5.0.0",
-    "typescript-eslint": "^8.40.0",
+    "typescript-eslint": "^8.74.0",
     "vitest": "^3.2.0"
   },
   "oclif": {
