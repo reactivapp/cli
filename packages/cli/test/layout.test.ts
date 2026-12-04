@@ -490,6 +490,38 @@ describe('readPlatformSupplied', () => {
     rmSync(root, {recursive: true, force: true})
   })
 
+  it('adds the sub-entries the platform toolchain declares, and treats a missing key as none', () => {
+    const libAliases = {'@example-platform-lib': 'example-platform-lib'}
+    const libSubEntries = {'@example-platform-lib/extra': {dir: 'example-platform-lib', file: 'extra.ts'}}
+    const withEntries = withPlatform(manifest, JSON.stringify({libAliases, libSubEntries}))
+    const supplied = readPlatformSupplied(layoutOf(withEntries))
+    expect([...supplied].filter(name => name.startsWith('@example-platform-lib'))).toEqual(['@example-platform-lib', '@example-platform-lib/extra'])
+    rmSync(withEntries, {recursive: true, force: true})
+    const without = withPlatform(manifest, JSON.stringify({libAliases}))
+    expect([...readPlatformSupplied(layoutOf(without))].filter(name => name.startsWith('@example-platform-lib'))).toEqual(['@example-platform-lib'])
+    rmSync(without, {recursive: true, force: true})
+  })
+
+  it('refuses malformed sub-entries', () => {
+    const libAliases = {'@example-platform-lib': 'example-platform-lib'}
+    const cases: Array<[unknown, RegExp]> = [
+      [['@example-platform-lib/extra'], /"libSubEntries" value that is not an object/],
+      [null, /"libSubEntries" value that is not an object/],
+      ['@example-platform-lib/extra', /"libSubEntries" value that is not an object/],
+      [{'@example-unknown-lib/extra': {}}, /not <alias>\/<name> of a declared alias \(@example-unknown-lib\/extra\)/],
+      [{'@example-platform-lib/extra/deeper': {}}, /not <alias>\/<name>/],
+      [{'@example-platform-lib/Extra': {}}, /not <alias>\/<name>/],
+      [{'@example-platform-lib/../x': {}}, /not <alias>\/<name>/],
+      [{'@example-platform-lib/': {}}, /not <alias>\/<name>/],
+      [{'@example-platform-lib': {}}, /not <alias>\/<name>/],
+    ]
+    for (const [libSubEntries, message] of cases) {
+      const root = withPlatform(manifest, JSON.stringify({libAliases, libSubEntries}))
+      expect(() => readPlatformSupplied(layoutOf(root))).toThrow(message)
+      rmSync(root, {recursive: true, force: true})
+    }
+  })
+
   it('refuses a malformed aliases file', () => {
     const cases: Array<[string, RegExp]> = [
       ['{not json', /not valid JSON/],

@@ -163,6 +163,27 @@ describe('crossCheckImports', () => {
     ])
   })
 
+  it('passes declared platform sub-entries exactly and lists every entry when refusing other subpaths', () => {
+    const supplied = new Set([...platform, '@example-platform-lib', '@example-platform-lib/extra', '@example-platform-lib/more', '@example-other-lib'])
+    const source = [
+      "import {a} from '@example-platform-lib'",
+      "import {b} from '@example-platform-lib/extra'",
+      "import {c} from '@example-platform-lib/extra/deeper'",
+      "import {d} from '@example-platform-lib/src/internal'",
+      "import {e} from '@example-other-lib/extra'",
+      '',
+    ].join('\n')
+    expect(crossCheckImports([{file: 'src/a.ts', source}], {}, supplied)).toEqual({
+      errors: [
+        'src/ imports internal paths of platform packages:',
+        '  "@example-platform-lib/extra/deeper" in src/a.ts:3 — platform packages expose only their public entries; import from "@example-platform-lib", "@example-platform-lib/extra", "@example-platform-lib/more"',
+        '  "@example-platform-lib/src/internal" in src/a.ts:4 — platform packages expose only their public entries; import from "@example-platform-lib", "@example-platform-lib/extra", "@example-platform-lib/more"',
+        '  "@example-other-lib/extra" in src/a.ts:5 — platform packages expose only their public entry; import from "@example-other-lib"',
+      ],
+      warnings: [],
+    })
+  })
+
   it('passes the platform aliases exactly and rejects their subpaths', () => {
     const supplied = new Set([...platform, '@reactiv-mobile-core', '@reactiv-mobile-core-framework', '@scope/alias'])
     const source = [

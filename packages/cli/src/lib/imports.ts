@@ -177,11 +177,16 @@ export const crossCheckImports = (
       }
       const alias = platformAliasOf(specifier, platformSupplied)
       if (alias !== undefined) {
-        if (specifier === alias) {
+        if (specifier === alias || platformSupplied.has(specifier)) {
           imported.add(alias)
           continue
         }
-        platformInternals.push(`  ${where} — platform packages expose only their public entry; import from "${alias}"`)
+        const subEntries = [...platformSupplied].filter(name => name.startsWith(`${alias}/`))
+        platformInternals.push(
+          subEntries.length === 0
+            ? `  ${where} — platform packages expose only their public entry; import from "${alias}"`
+            : `  ${where} — platform packages expose only their public entries; import from ${[alias, ...subEntries].map(name => `"${name}"`).join(', ')}`,
+        )
         continue
       }
       const root = packageRoot(specifier)

@@ -200,7 +200,22 @@ const readPlatformAliases = (layout: ProjectLayout): string[] => {
   if (malformed.length > 0) {
     throw new Error(`${file} lists alias names that are not scope-shaped (${malformed.join(', ')}) — reinstall with \`npm install\` at the project root`)
   }
-  return names
+  const subEntries = (parsed as {libSubEntries?: unknown}).libSubEntries
+  if (subEntries === undefined) return names
+  if (typeof subEntries !== 'object' || subEntries === null || Array.isArray(subEntries)) {
+    throw new Error(`${file} has a "libSubEntries" value that is not an object — reinstall with \`npm install\` at the project root`)
+  }
+  const entries = Object.keys(subEntries)
+  const misnamed = entries.filter(entry => {
+    const slash = entry.lastIndexOf('/')
+    return slash < 0 || !names.includes(entry.slice(0, slash)) || !/^[a-z0-9-]+$/.test(entry.slice(slash + 1))
+  })
+  if (misnamed.length > 0) {
+    throw new Error(
+      `${file} lists sub-entries that are not <alias>/<name> of a declared alias (${misnamed.join(', ')}) — reinstall with \`npm install\` at the project root`,
+    )
+  }
+  return [...names, ...entries]
 }
 
 const platformShipped = (platform: Manifest): Set<string> =>
