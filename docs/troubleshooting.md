@@ -89,4 +89,4 @@ Upgraded @reactivapp/mobile 2612.1.2 → 2612.4.1 (react 19.3.0, react-native 0.
   To undo the upgrade instead: reactiv app upgrade --to 2612.1.2
 ```
 
-Fix the type errors in `src/` and run `npm run typecheck` until it passes, then run the app (`reactiv app run ios` runs `pod install` itself). To go back to the previous version instead, run the command on the last line.
+Fix the type errors in `src/` and run `npm run typecheck` until it passes, then run the app (`reactiv app run ios` runs `pod install` itself). To go back to the previous version instead, follow the last line of the output.
