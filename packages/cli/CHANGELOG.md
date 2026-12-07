@@ -1,5 +1,11 @@
 # @reactivapp/cli
 
+## 0.11.4
+
+### Patch Changes
+
+- 29aa9cc: Refuse imports of platform libraries the platform marks as internal, with a message of their own.
+
 ## 0.11.3
 
 ### Patch Changes
