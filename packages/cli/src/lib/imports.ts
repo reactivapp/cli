@@ -3,7 +3,7 @@ import {builtinModules} from 'node:module'
 import * as path from 'node:path'
 import ts from 'typescript'
 
-import {LIBRARY_SOURCE_DIR, type ProjectLayout, readLibraryDependencies, readPlatformSupplied} from './layout.js'
+import {LIBRARY_SOURCE_DIR, type ProjectLayout, readLibraryDependencies, readPlatformInternal, readPlatformSupplied} from './layout.js'
 
 export const SOURCE_EXTENSIONS = ['.ts', '.tsx', '.js', '.jsx', '.mjs', '.cjs', '.mts', '.cts']
 
@@ -131,12 +131,14 @@ export const crossCheckImports = (
   files: ReadonlyArray<{file: string; source: string}>,
   declared: Record<string, string>,
   platformSupplied: ReadonlySet<string>,
+  platformInternal: ReadonlySet<string> = new Set(),
 ): ImportCrossCheck => {
   const unparsable: string[] = []
   const undeclared = new Map<string, string[]>()
   const builtins: string[] = []
   const outsideSource: string[] = []
   const platformInternals: string[] = []
+  const internalLibs: string[] = []
   const notPackages: string[] = []
   const uncheckable: string[] = []
   const imported = new Set<string>()
@@ -173,6 +175,10 @@ export const crossCheckImports = (
       }
       if (specifier.startsWith('#')) {
         notPackages.push(`  ${where} — package.json "imports" aliases are not part of a submission; import the file by relative path`)
+        continue
+      }
+      if ([...platformInternal].some(name => specifier === name || specifier.startsWith(`${name}/`))) {
+        internalLibs.push(`  ${where} — this library is internal to the platform and cannot be imported; use the platform's public libraries instead`)
         continue
       }
       const alias = platformAliasOf(specifier, platformSupplied)
@@ -219,6 +225,7 @@ export const crossCheckImports = (
       ...[...undeclared.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([root, places]) => `  ${root}: ${places.join(', ')} — ${installFix(root)}`),
     )
   }
+  if (internalLibs.length > 0) errors.push(`${LIBRARY_SOURCE_DIR}/ imports libraries internal to the platform:`, ...internalLibs)
   if (platformInternals.length > 0) errors.push(`${LIBRARY_SOURCE_DIR}/ imports internal paths of platform packages:`, ...platformInternals)
   if (builtins.length > 0) errors.push(`${LIBRARY_SOURCE_DIR}/ imports Node built-in modules, which do not exist in the app runtime (Hermes):`, ...builtins)
   if (notPackages.length > 0) errors.push(`${LIBRARY_SOURCE_DIR}/ imports paths that are not packages:`, ...notPackages)
@@ -236,19 +243,21 @@ export const crossCheckImports = (
 export interface DeclaredPackages {
   declared: Record<string, string>
   platformSupplied: ReadonlySet<string>
+  platformInternal: ReadonlySet<string>
 }
 
 export const readDeclaredPackages = (layout: ProjectLayout): DeclaredPackages => ({
   declared: readLibraryDependencies(layout),
   platformSupplied: readPlatformSupplied(layout),
+  platformInternal: readPlatformInternal(layout),
 })
 
-export const assertImportsDeclared = (root: string, {declared, platformSupplied}: DeclaredPackages): string[] => {
+export const assertImportsDeclared = (root: string, {declared, platformSupplied, platformInternal}: DeclaredPackages): string[] => {
   const sourceDir = path.join(root, LIBRARY_SOURCE_DIR)
   const files = listSourceFiles(sourceDir)
     .sort()
     .map(full => ({file: path.relative(root, full).split(path.sep).join('/'), source: fs.readFileSync(full, 'utf8')}))
-  const {errors, warnings} = crossCheckImports(files, declared, platformSupplied)
+  const {errors, warnings} = crossCheckImports(files, declared, platformSupplied, platformInternal)
   if (errors.length > 0) throw new Error(errors.join('\n'))
   return warnings
 }
