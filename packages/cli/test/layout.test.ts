@@ -8,6 +8,7 @@ import {
   assertSubmittableDependencies,
   findDependencyDrift,
   formatDependencyDrift,
+  readPlatformInternal,
   readPlatformSupplied,
   resolveLayout,
 } from '../src/lib/layout'
@@ -518,6 +519,29 @@ describe('readPlatformSupplied', () => {
     for (const [libSubEntries, message] of cases) {
       const root = withPlatform(manifest, JSON.stringify({libAliases, libSubEntries}))
       expect(() => readPlatformSupplied(layoutOf(root))).toThrow(message)
+      rmSync(root, {recursive: true, force: true})
+    }
+  })
+
+  it('leaves internal libraries and their sub-entries out of the supplied entries and reports them separately', () => {
+    const libAliases = {'@example-platform-lib': 'example-platform-lib', '@example-internal-lib': 'example-internal-lib'}
+    const libSubEntries = {'@example-platform-lib/extra': {}, '@example-internal-lib/extra': {}}
+    const root = withPlatform(manifest, JSON.stringify({libAliases, libSubEntries, internalLibs: ['@example-internal-lib']}))
+    expect([...readPlatformSupplied(layoutOf(root))].filter(name => name.startsWith('@example-'))).toEqual(['@example-platform-lib', '@example-platform-lib/extra'])
+    expect([...readPlatformInternal(layoutOf(root))]).toEqual(['@example-internal-lib'])
+    rmSync(root, {recursive: true, force: true})
+    const without = withPlatform(manifest, JSON.stringify({libAliases}))
+    expect([...readPlatformSupplied(layoutOf(without))].filter(name => name.startsWith('@example-'))).toEqual(['@example-platform-lib', '@example-internal-lib'])
+    expect([...readPlatformInternal(layoutOf(without))]).toEqual([])
+    rmSync(without, {recursive: true, force: true})
+  })
+
+  it('refuses a malformed internal library list', () => {
+    const libAliases = {'@example-platform-lib': 'example-platform-lib', '@example-internal-lib': 'example-internal-lib'}
+    for (const internalLibs of [null, '@example-internal-lib', {'@example-internal-lib': true}, [1], ['@example-unknown-lib'], ['@example-internal-lib/extra']]) {
+      const root = withPlatform(manifest, JSON.stringify({libAliases, internalLibs}))
+      expect(() => readPlatformSupplied(layoutOf(root))).toThrow(/"internalLibs" value that is not a list of declared alias names — reinstall/)
+      expect(() => readPlatformInternal(layoutOf(root))).toThrow(/"internalLibs"/)
       rmSync(root, {recursive: true, force: true})
     }
   })

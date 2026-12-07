@@ -184,6 +184,33 @@ describe('crossCheckImports', () => {
     })
   })
 
+  it('refuses internal platform libraries, their subpaths and sub-entries with a message of their own', () => {
+    const supplied = new Set([...platform, '@example-platform-lib', '@example-platform-lib/extra'])
+    const internal = new Set(['@example-internal-lib'])
+    const source = [
+      "import {a} from '@example-platform-lib'",
+      "import {b} from '@example-internal-lib'",
+      "import {c} from '@example-internal-lib/extra'",
+      "import {d} from '@example-internal-lib/src/deep'",
+      "import {e} from '@example-platform-lib/src/deep'",
+      "import {f} from '@example-internal-lib-other'",
+      '',
+    ].join('\n')
+    expect(crossCheckImports([{file: 'src/a.tsx', source}], {}, supplied, internal)).toEqual({
+      errors: [
+        'src/ imports libraries internal to the platform:',
+        `  "@example-internal-lib" in src/a.tsx:2 — this library is internal to the platform and cannot be imported; use the platform's public libraries instead`,
+        `  "@example-internal-lib/extra" in src/a.tsx:3 — this library is internal to the platform and cannot be imported; use the platform's public libraries instead`,
+        `  "@example-internal-lib/src/deep" in src/a.tsx:4 — this library is internal to the platform and cannot be imported; use the platform's public libraries instead`,
+        'src/ imports internal paths of platform packages:',
+        '  "@example-platform-lib/src/deep" in src/a.tsx:5 — platform packages expose only their public entries; import from "@example-platform-lib", "@example-platform-lib/extra"',
+        'src/ imports paths that are not packages:',
+        '  "@example-internal-lib-other" in src/a.tsx:6 — not a valid package name',
+      ],
+      warnings: [],
+    })
+  })
+
   it('passes the platform aliases exactly and rejects their subpaths', () => {
     const supplied = new Set([...platform, '@reactiv-mobile-core', '@reactiv-mobile-core-framework', '@scope/alias'])
     const source = [

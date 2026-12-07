@@ -175,14 +175,19 @@ const readPlatformManifest = (layout: ProjectLayout): Manifest => {
   return readManifest(manifestPath)
 }
 
-const readPlatformAliases = (layout: ProjectLayout): string[] => {
+interface PlatformAliases {
+  entries: string[]
+  internalLibs: string[]
+}
+
+const readPlatformAliases = (layout: ProjectLayout): PlatformAliases => {
   const file = path.join(layout.root, 'node_modules', '@reactivapp', 'mobile', 'toolchain', 'aliases.json')
   let raw: string
   try {
     raw = fs.readFileSync(file, 'utf8')
   } catch (error) {
     const code = (error as NodeJS.ErrnoException).code
-    if (code === 'ENOENT') return []
+    if (code === 'ENOENT') return {entries: [], internalLibs: []}
     throw new Error(`${file} could not be read (${code ?? 'unknown error'}) — reinstall with \`npm install\` at the project root`)
   }
   let parsed: unknown
@@ -200,8 +205,13 @@ const readPlatformAliases = (layout: ProjectLayout): string[] => {
   if (malformed.length > 0) {
     throw new Error(`${file} lists alias names that are not scope-shaped (${malformed.join(', ')}) — reinstall with \`npm install\` at the project root`)
   }
+  const internalLibs = (parsed as {internalLibs?: unknown}).internalLibs
+  const internal: unknown = internalLibs === undefined ? [] : internalLibs
+  if (!Array.isArray(internal) || !internal.every((name): name is string => typeof name === 'string' && names.includes(name))) {
+    throw new Error(`${file} has an "internalLibs" value that is not a list of declared alias names — reinstall with \`npm install\` at the project root`)
+  }
   const subEntries = (parsed as {libSubEntries?: unknown}).libSubEntries
-  if (subEntries === undefined) return names
+  if (subEntries === undefined) return {entries: names, internalLibs: internal}
   if (typeof subEntries !== 'object' || subEntries === null || Array.isArray(subEntries)) {
     throw new Error(`${file} has a "libSubEntries" value that is not an object — reinstall with \`npm install\` at the project root`)
   }
@@ -215,7 +225,7 @@ const readPlatformAliases = (layout: ProjectLayout): string[] => {
       `${file} lists sub-entries that are not <alias>/<name> of a declared alias (${misnamed.join(', ')}) — reinstall with \`npm install\` at the project root`,
     )
   }
-  return [...names, ...entries]
+  return {entries: [...names, ...entries], internalLibs: internal}
 }
 
 const platformShipped = (platform: Manifest): Set<string> =>
@@ -228,8 +238,14 @@ const platformSupplied = (platform: Manifest): Set<string> =>
     ...Object.keys(specsOf(platform.peerDependencies, '@reactivapp/mobile "peerDependencies"')),
   ])
 
-export const readPlatformSupplied = (layout: ProjectLayout): ReadonlySet<string> =>
-  new Set([...platformSupplied(readPlatformManifest(layout)), ...readPlatformAliases(layout)])
+const isWithin = (name: string, libs: readonly string[]): boolean => libs.some(lib => name === lib || name.startsWith(`${lib}/`))
+
+export const readPlatformSupplied = (layout: ProjectLayout): ReadonlySet<string> => {
+  const {entries, internalLibs} = readPlatformAliases(layout)
+  return new Set([...platformSupplied(readPlatformManifest(layout)), ...entries.filter(name => !isWithin(name, internalLibs))])
+}
+
+export const readPlatformInternal = (layout: ProjectLayout): ReadonlySet<string> => new Set(readPlatformAliases(layout).internalLibs)
 
 export const readLibraryDependencies = (layout: ProjectLayout): Record<string, string> =>
   dependenciesOf(readManifest(path.join(layout.root, 'package.json')), 'package.json')
