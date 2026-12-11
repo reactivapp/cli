@@ -46,7 +46,6 @@ export const expandedName = (name: string): string => RENAMES[name] ?? name
 const RENAMES: Record<string, string> = {
   'package.json.template': 'package.json',
   gitignore: '.gitignore',
-  npmrc: '.npmrc',
   'env.template': '.env',
 }
 
@@ -58,7 +57,7 @@ const TEXT_EXTENSIONS = new Set([
 
 const isTextFile = (file: string): boolean => {
   const base = path.basename(file)
-  if (base === 'Podfile' || base === 'Gemfile' || base === 'gitignore' || base === 'npmrc' || base === '.watchmanconfig') return true
+  if (base === 'Podfile' || base === 'Gemfile' || base === 'gitignore' || base === '.watchmanconfig') return true
   return TEXT_EXTENSIONS.has(path.extname(file))
 }
 
