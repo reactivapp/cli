@@ -1,4 +1,14 @@
 #!/usr/bin/env node
+// This file runs before anything else, on whatever Node the user has, so it is
+// kept to ES5 syntax that every Node release can parse: an older Node gets the
+// message below instead of a syntax error from the bundle. The required major
+// comes from engines.node in package.json.
+var required = parseInt(String(require('../package.json').engines.node).replace(/^\D+/, ''), 10)
+var found = process.versions.node
+if (parseInt(found, 10) < required) {
+  process.stderr.write('The Reactiv CLI needs Node.js ' + required + ' or newer; this is Node.js ' + found + '.\n')
+  process.exit(1)
+}
 // dist/index.js carries oclif itself (compiled in), so the commands and the
 // runner share one copy of it.
 require('../dist/index.js').execute({dir: __dirname})

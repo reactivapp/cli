@@ -21,13 +21,17 @@ import {fileURLToPath} from 'node:url'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const dist = path.join(root, 'dist')
+// The bundle targets the oldest Node that package.json accepts; bin/run checks
+// the same engines.node range before loading it.
+const nodeMajor = Number.parseInt(JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')).engines.node.replace(/^\D+/, ''), 10)
+if (!Number.isInteger(nodeMajor)) throw new Error('package.json engines.node must name a minimum Node major, such as ">=24"')
 
 fs.rmSync(dist, {recursive: true, force: true})
 
 const common = {
   bundle: true,
   platform: 'node',
-  target: 'node24',
+  target: `node${nodeMajor}`,
   absWorkingDir: root,
   // Comments carry no behaviour. Dropping them (licence comments included,
   // the notices file carries those) keeps third-party prose, and the URLs in

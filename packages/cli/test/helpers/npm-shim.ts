@@ -122,14 +122,9 @@ export const installNpmShim = (workDir: string, templateTgz = ''): NpmShim => {
   }
 }
 
-const PLACEHOLDER_NPMRC = [
-  '@reactivapp:registry=https://reactivapp-000000000000.d.codeartifact.us-east-1.amazonaws.com/npm/tools/',
-  '//reactivapp-000000000000.d.codeartifact.us-east-1.amazonaws.com/npm/tools/:_authToken=${CODEARTIFACT_AUTH_TOKEN}',
-]
-
 export const buildTemplateTarball = (
   workDir: string,
-  options: {gitignore?: string; legacyLayout?: boolean; omitRootNpmrc?: boolean; delegations?: Record<string, string>} = {},
+  options: {gitignore?: string; legacyLayout?: boolean; delegations?: Record<string, string>} = {},
 ): string => {
   const root = join(workDir, 'template-src')
   const template = join(root, 'package', 'template')
@@ -137,10 +132,6 @@ export const buildTemplateTarball = (
   mkdirSync(join(source, 'customizations'), {recursive: true})
   writeFileSync(join(root, 'package', 'package.json'), '{"name":"@reactivapp/app-template","version":"1.0.0"}')
   writeFileSync(join(template, 'gitignore'), options.gitignore ?? 'node_modules/\n# local env + registry tokens are never committed\n.env\n.npmrc\n')
-  if (!options.omitRootNpmrc) writeFileSync(
-    join(template, 'npmrc'),
-    [...PLACEHOLDER_NPMRC, '//reactivapp-000000000000.d.codeartifact.us-east-1.amazonaws.com/npm/submissions-{{APP_SLUG}}/:_authToken=${CODEARTIFACT_AUTH_TOKEN}', ''].join('\n'),
-  )
   writeFileSync(join(template, 'reactiv.conf.js'), "module.exports = {appUuid: '{{APP_UUID}}', appName: '{{APP_NAME}}'}\n")
   writeFileSync(
     join(source, 'index.ts'),
@@ -173,7 +164,6 @@ export const buildTemplateTarball = (
       join(template, 'app', 'package.json.template'),
       JSON.stringify({name: '{{APP_SLUG}}-app', private: true, dependencies: peers, devDependencies: {metro: '0.83.0'}}) + '\n',
     )
-    writeFileSync(join(template, 'app', 'npmrc'), [...PLACEHOLDER_NPMRC, ''].join('\n'))
     writeFileSync(join(template, 'app', 'env.template'), 'REACTIV_APP_IDENTIFIER={{APP_UUID}}\n')
     writeFileSync(join(template, 'app', 'index.js'), "import '{{APP_SLUG}}';\n")
     const delegations: Record<string, string> = {
