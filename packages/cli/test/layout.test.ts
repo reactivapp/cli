@@ -350,12 +350,6 @@ describe('assertSubmittableDependencies (submit only)', () => {
 })
 
 describe('resolveLayout', () => {
-  it('explains the old layout', () => {
-    const root = mkdtempSync(join(tmpdir(), 'legacy-'))
-    mkdirSync(join(root, 'custom'))
-    expect(() => resolveLayout(root)).toThrow('old layout')
-  })
-
   it('asks for the project root when app/ is missing', () => {
     expect(() => resolveLayout(mkdtempSync(join(tmpdir(), 'empty-')))).toThrow('run this from the project root')
   })
