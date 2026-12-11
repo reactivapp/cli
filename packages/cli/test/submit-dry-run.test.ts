@@ -457,11 +457,10 @@ describe('app submit against a mock vending API and a fixture registry', () => {
     expect(npmCalls('view')).toEqual([])
   }
 
-  it('stops on the old layout with a migration hint, before any login', async () => {
+  it('stops before any login when app/ is missing', async () => {
     rmSync(join(projectDir, 'app'), {recursive: true})
-    mkdirSync(join(projectDir, 'custom'))
     const failure = await submit(['0.1.7'])
-    expect(flat(failure.stderr)).toContain('old layout')
+    expect(flat(failure.stderr)).toContain('app/package.json not found')
     noTokenNoRegistry()
   }, 30_000)
 
