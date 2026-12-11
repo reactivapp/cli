@@ -1,5 +1,11 @@
 # @reactivapp/cli
 
+## 0.11.6
+
+### Patch Changes
+
+- fbe5f36: When `app/package.json` is missing, the CLI now always asks you to run it from the project root instead of sometimes pointing to an older project layout.
+
 ## 0.11.5
 
 ### Patch Changes
