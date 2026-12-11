@@ -1,6 +1,6 @@
 {
   "name": "@reactivapp/cli",
-  "version": "0.11.4",
+  "version": "0.11.5",
   "description": "Reactiv Plus CLI — scaffold, run, upgrade, and submit customizations for your Reactiv mobile app",
   "license": "UNLICENSED",
   "repository": {
