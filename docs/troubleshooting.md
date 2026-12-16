@@ -74,6 +74,14 @@ Try again in a few minutes. When the service answered, the message includes a re
 
 `reactiv app submit` published your version, but Reactiv did not record it as a submission, so it does not appear in the Dashboard yet. The first line says why: Reactiv could not be reached (try again in a few minutes), too many submissions (try again later), or a refusal such as a revoked or expired key (fix that first, for example with `reactiv login`). Then run the command the CLI printed on a line of its own, `reactiv app submit --record <version>`. It sends only the record call; it does not pack or publish again, so the version Reactiv reviews is the one already published. Do not run a plain `reactiv app submit` instead: that publishes a new draft version.
 
+## `the platform package is not installed`
+
+`reactiv skills add` copies the skills from the installed platform package, and `node_modules/@reactivapp/mobile` is missing. Run `npm install` at the project root, then `reactiv skills add` again.
+
+## `the installed platform package ships no agent skills`
+
+The platform version the project is on does not include agent skills. Move the project to a newer platform release with `reactiv app upgrade`, then run `reactiv skills add` again.
+
 ## `Reactiv's token service no longer serves this CLI's API version`
 
 Update the CLI: `npm install -g @reactivapp/cli@latest`.

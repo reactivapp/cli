@@ -37,6 +37,8 @@ reactiv app submit           # publishes a draft and prints a receipt
 | `reactiv app run ios` | Builds and runs the app on the iOS simulator with Metro in the background |
 | `reactiv app upgrade` | Moves the project to another platform version, reinstalls and runs the typecheck |
 | `reactiv app submit` | Validates and packs your library, then publishes it as a draft for review |
+| `reactiv skills add` | Copies the AI agent skills the installed platform package ships into the folders your AI tools read, or updates them |
+| `reactiv skills remove` | Removes the Reactiv agent skills from the project and leaves your own skills alone |
 
 Every command accepts `--help`.
 

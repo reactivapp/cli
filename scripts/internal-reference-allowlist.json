@@ -145,6 +145,118 @@
       "reason": "named in scripts/pack-allowlist.json, which lists what the compiled-in third-party code and its licence notices contain"
     },
     {
+      "host": "packs",
+      "reason": "named in scripts/pack-allowlist.json, which lists what the compiled-in third-party code and its licence notices contain"
+    },
+    {
+      "host": "api.github.com",
+      "reason": "named in scripts/pack-allowlist.json, which lists what the compiled-in third-party code and its licence notices contain"
+    },
+    {
+      "host": "codeload.github.com",
+      "reason": "named in scripts/pack-allowlist.json, which lists what the compiled-in third-party code and its licence notices contain"
+    },
+    {
+      "host": "objects.githubusercontent.com",
+      "reason": "named in scripts/pack-allowlist.json, which lists what the compiled-in third-party code and its licence notices contain"
+    },
+    {
+      "host": "raw.githubusercontent.com",
+      "reason": "named in scripts/pack-allowlist.json, which lists what the compiled-in third-party code and its licence notices contain"
+    },
+    {
+      "host": "gitlab.com",
+      "reason": "named in scripts/pack-allowlist.json, which lists what the compiled-in third-party code and its licence notices contain"
+    },
+    {
+      "host": "huggingface.co",
+      "reason": "named in scripts/pack-allowlist.json, which lists what the compiled-in third-party code and its licence notices contain"
+    },
+    {
+      "host": "skills.sh",
+      "reason": "named in scripts/pack-allowlist.json, which lists what the compiled-in third-party code and its licence notices contain"
+    },
+    {
+      "host": "www.skills.sh",
+      "reason": "named in scripts/pack-allowlist.json, which lists what the compiled-in third-party code and its licence notices contain"
+    },
+    {
+      "host": "connectors-skills.zapier.com",
+      "reason": "named in scripts/pack-allowlist.json, which lists what the compiled-in third-party code and its licence notices contain"
+    },
+    {
+      "host": "developers.notion.com",
+      "reason": "named in scripts/pack-allowlist.json, which lists what the compiled-in third-party code and its licence notices contain"
+    },
+    {
+      "host": "schemas.agentskills.io",
+      "reason": "named in scripts/pack-allowlist.json, which lists what the compiled-in third-party code and its licence notices contain"
+    },
+    {
+      "host": "yaml.org",
+      "reason": "named in scripts/pack-allowlist.json, which lists what the compiled-in third-party code and its licence notices contain"
+    },
+    {
+      "host": "this.dev",
+      "reason": "named in scripts/pack-allowlist.json, which lists what the compiled-in third-party code and its licence notices contain"
+    },
+    {
+      "host": "t2.dev",
+      "reason": "named in scripts/pack-allowlist.json, which lists what the compiled-in third-party code and its licence notices contain"
+    },
+    {
+      "host": "e.dev",
+      "reason": "named in scripts/pack-allowlist.json, which lists what the compiled-in third-party code and its licence notices contain"
+    },
+    {
+      "host": "this.stat.dev",
+      "reason": "named in scripts/pack-allowlist.json, which lists what the compiled-in third-party code and its licence notices contain"
+    },
+    {
+      "host": "this.readentry.dev",
+      "reason": "named in scripts/pack-allowlist.json, which lists what the compiled-in third-party code and its licence notices contain"
+    },
+    {
+      "host": "tar.br",
+      "reason": "named in scripts/pack-allowlist.json, which lists what the compiled-in third-party code and its licence notices contain"
+    },
+    {
+      "host": "zcode.app",
+      "reason": "named in scripts/pack-allowlist.json, which lists what the compiled-in third-party code and its licence notices contain"
+    },
+    {
+      "host": "code.app",
+      "reason": "named in scripts/pack-allowlist.json, which lists what the compiled-in third-party code and its licence notices contain"
+    },
+    {
+      "host": "inference.sh",
+      "reason": "named in scripts/pack-allowlist.json, which lists what the compiled-in third-party code and its licence notices contain"
+    },
+    {
+      "host": "example.com",
+      "reason": "named in scripts/pack-allowlist.json, which lists what the compiled-in third-party code and its licence notices contain"
+    },
+    {
+      "host": "bomb.sh",
+      "reason": "named in scripts/pack-allowlist.json, which lists what the compiled-in third-party code and its licence notices contain"
+    },
+    {
+      "host": "mydev.co",
+      "reason": "named in scripts/pack-allowlist.json, which lists what the compiled-in third-party code and its licence notices contain"
+    },
+    {
+      "host": "n8.io",
+      "reason": "named in scripts/pack-allowlist.json, which lists what the compiled-in third-party code and its licence notices contain"
+    },
+    {
+      "host": "tootallnate.net",
+      "reason": "named in scripts/pack-allowlist.json, which lists what the compiled-in third-party code and its licence notices contain"
+    },
+    {
+      "host": "metadata.internal",
+      "reason": "named in scripts/pack-allowlist.json, which lists what the compiled-in third-party code and its licence notices contain"
+    },
+    {
       "host": "s3.amazonaws.com",
       "reason": "the host inside the @oclif/core template literal exempted in scripts/pack-allowlist.json; the AWS marker rule still fails on any line not listed in allowedMarkerLines"
     }
@@ -264,6 +376,21 @@
       "path": "scripts/internal-reference-allowlist.json",
       "line": "\"host\": \"s3.amazonaws.com\",",
       "reason": "the allowed-hosts entry for that same template's host"
+    },
+    {
+      "path": "scripts/pack-allowlist.json",
+      "line": "\"literal\": \"metadata.internal\",",
+      "reason": "the exact third-party literal the tarball inspection exempts (a SKILL.md field name, not a host)"
+    },
+    {
+      "path": "scripts/pack-allowlist.json",
+      "line": "\"literal\": \"host.endsWith(\\\".internal\\\")\",",
+      "reason": "the exact third-party literal the tarball inspection exempts (a guard that refuses private-network hosts)"
+    },
+    {
+      "path": "scripts/internal-reference-allowlist.json",
+      "line": "\"host\": \"metadata.internal\",",
+      "reason": "the allowed-hosts entry for that same SKILL.md field name"
     }
   ],
   "allowedAuthorDomains": [

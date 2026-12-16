@@ -9,6 +9,8 @@
 //   dist/ui.mjs         ES module: @reactivapp/cli-ui with ink and react. ink is
 //                       ESM-only and uses top-level await, so it cannot live in
 //                       the CommonJS file; index.js loads it with import().
+//   dist/skills.mjs     ES module: the `skills` library (agent skill folders),
+//                       ESM-only as well; loaded with import() by `reactiv skills`.
 //   dist/THIRD_PARTY_NOTICES.txt
 //                       name, version and licence text of every compiled-in package.
 //
@@ -17,6 +19,7 @@
 import * as esbuild from 'esbuild'
 import * as fs from 'node:fs'
 import * as path from 'node:path'
+import {gunzipSync} from 'node:zlib'
 import {fileURLToPath} from 'node:url'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
@@ -48,12 +51,13 @@ const common = {
   },
 }
 
-// The UI package is a separate file; the CLI's `import('@reactivapp/cli-ui')`
-// calls are pointed at it.
-const uiAsSiblingFile = {
-  name: 'ui-as-sibling-file',
+// The ES module bundles are separate files; the CLI's `import('@reactivapp/cli-ui')`
+// and `import('skills')` calls are pointed at them.
+const esmAsSiblingFiles = {
+  name: 'esm-as-sibling-files',
   setup(build) {
     build.onResolve({filter: /^@reactivapp\/cli-ui$/}, () => ({path: './ui.mjs', external: true}))
+    build.onResolve({filter: /^skills$/}, () => ({path: './skills.mjs', external: true}))
   },
 }
 
@@ -80,7 +84,7 @@ const main = await esbuild.build({
   outfile: path.join(dist, 'index.js'),
   format: 'cjs',
   external: ['typescript'],
-  plugins: [uiAsSiblingFile],
+  plugins: [esmAsSiblingFiles],
 })
 
 const ui = await esbuild.build({
@@ -93,6 +97,14 @@ const ui = await esbuild.build({
   define: {'process.env.NODE_ENV': '"production"'},
   plugins: [noInkDevtools],
   // CommonJS dependencies (react) call require() for Node built-ins.
+  banner: {js: "import {createRequire as __createRequire} from 'node:module';const require = __createRequire(import.meta.url);"},
+})
+
+const skills = await esbuild.build({
+  ...common,
+  stdin: {contents: "export * from 'skills'", resolveDir: root, loader: 'js'},
+  outfile: path.join(dist, 'skills.mjs'),
+  format: 'esm',
   banner: {js: "import {createRequire as __createRequire} from 'node:module';const require = __createRequire(import.meta.url);"},
 })
 
@@ -109,8 +121,18 @@ const packagesIn = metafile => {
   return found
 }
 
-const bundled = new Map([...packagesIn(main.metafile), ...packagesIn(ui.metafile)])
+const bundled = new Map([...packagesIn(main.metafile), ...packagesIn(ui.metafile), ...packagesIn(skills.metafile)])
 const own = name => name.startsWith('@reactivapp/')
+
+// Packages that compile third-party code into their own files and list its
+// licences in a file of their own; that file is added to their notice.
+const VENDORED_NOTICES = {skills: 'dist/THIRD-PARTY-LICENSES.md.gz'}
+const vendoredNotice = (dir, manifest) => {
+  const file = VENDORED_NOTICES[manifest.name]
+  if (!file) return []
+  const content = fs.readFileSync(path.join(dir, file))
+  return [(file.endsWith('.gz') ? gunzipSync(content) : content).toString('utf8').trim()]
+}
 
 const LICENCE_FILE = /^(licen[cs]e|copying|notice)([.-][a-z0-9.-]+)?$/i
 // A few MIT packages publish no licence file, only the SPDX id and a
@@ -137,6 +159,7 @@ const notices = [...bundled.entries()]
     const files = fs.readdirSync(dir).filter(file => LICENCE_FILE.test(file)).sort()
     const texts = files.map(file => fs.readFileSync(path.join(dir, file), 'utf8').trim())
     if (texts.length === 0) texts.push(mitWithoutFile(id, manifest))
+    texts.push(...vendoredNotice(dir, manifest))
     return `${id} (${manifest.license})\n\n${texts.join('\n\n')}`
   })
 
