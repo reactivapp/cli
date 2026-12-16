@@ -22,6 +22,16 @@ import {assertNoAppNativeIntegration} from '../../lib/native-integration.js'
 import {capture, captureAll, isRegistryAuthError, NPM_LOGLEVEL, npmEnv, runTee} from '../../lib/npm.js'
 import {sanitizeForOutput} from '../../lib/auth/errors.js'
 import {loadProjectIdentity, type ProjectIdentity} from '../../lib/project.js'
+import {
+  assertNoOwnPublicEnv,
+  assertPublicReadsSet,
+  describePublicEnv,
+  findPublicReads,
+  PUBLIC_ENV_FILE,
+  type PublicVariable,
+  readPublicEnv,
+  writeSubmittedPublicEnv,
+} from '../../lib/public-env.js'
 import {findSecretsInDirectory, formatSecretFindings} from '../../lib/secret-scan.js'
 import {
   assertLibraryManifest,
@@ -120,15 +130,23 @@ export class AppSubmit extends Command {
     }
     let declaredPackages: DeclaredPackages
     let importWarnings: string[]
+    let publicVariables: PublicVariable[]
+    let unreadVariables: string[]
     try {
       validateEntryPointSource(fs.readFileSync(entryFile, 'utf8'), path.basename(entryFile))
       declaredPackages = readDeclaredPackages(layout)
       importWarnings = assertImportsDeclared(projectRoot, declaredPackages)
       assertNpmrcFilesIgnored(projectRoot)
+      publicVariables = readPublicEnv(projectRoot)
+      assertNoOwnPublicEnv(sourceDir)
+      unreadVariables = assertPublicReadsSet(findPublicReads(projectRoot), publicVariables).unread
     } catch (error) {
       this.error(error instanceof Error ? error.message : String(error))
     }
     for (const warning of importWarnings) this.warn(warning)
+    for (const name of unreadVariables) {
+      this.log(`Note: ${name} is set in ${PUBLIC_ENV_FILE} but nothing in ${LIBRARY_SOURCE_DIR}/ reads Config.${name}.`)
+    }
 
     const ctx = createAuthContext(this)
     let auth: RegistryAuth
@@ -165,6 +183,17 @@ export class AppSubmit extends Command {
         this.error(
           `forbidden content found in ${LIBRARY_SOURCE_DIR}/ — remove these entries before submitting:\n${stagedForbidden.map(f => `  ${f}`).join('\n')}`,
         )
+      }
+      // Into the staged copy only, before the secret scan reads it.
+      try {
+        writeSubmittedPublicEnv(stagingDir, publicVariables)
+      } catch (error) {
+        this.error(`could not write the PUBLIC_ variables into the staged ${LIBRARY_SOURCE_DIR}/ (did ${LIBRARY_SOURCE_DIR}/ change while submitting?): ${error instanceof Error ? error.message : String(error)}`)
+      }
+      try {
+        assertPublicReadsSet(findPublicReads(stagingDir), publicVariables)
+      } catch (error) {
+        this.error(error instanceof Error ? error.message : String(error))
       }
 
       const version = nextDraftVersion(
@@ -235,6 +264,10 @@ export class AppSubmit extends Command {
         `registry ${registryUrl}`,
         `sha256 ${sha256}`,
       ]
+
+      if (publicVariables.length > 0) {
+        for (const line of describePublicEnv(publicVariables)) this.log(line)
+      }
 
       if (flags['dry-run']) {
         renderInfo({
