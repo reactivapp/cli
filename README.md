@@ -55,7 +55,7 @@ The [getting started guide](docs/getting-started.md) walks through each step, in
 | `reactiv app upgrade` | Moves the project to another platform version, reinstalls and runs the typecheck |
 | `reactiv app submit` | Validates and packs your library, then publishes it as a draft for review |
 | `reactiv skills add` | Copies the AI agent skills the installed platform package ships into the folders your AI tools read, or updates them |
-| `reactiv skills remove` | Removes the Reactiv agent skills from the project and leaves your own skills alone |
+| `reactiv skills remove` | Removes every skill whose name starts with `reactiv-` (a reserved prefix) from the project and leaves all other skills alone |
 
 `reactiv --help` lists the top-level commands, `reactiv app --help` the project commands and `reactiv skills --help` the agent skill commands. Every command accepts `--help`. The full reference, including flags, environment variables and the files the CLI writes, is in [docs/commands.md](docs/commands.md).
 

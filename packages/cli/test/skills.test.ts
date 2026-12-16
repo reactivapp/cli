@@ -4,10 +4,15 @@ import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {afterEach, beforeEach, describe, expect, it} from 'vitest'
 
+import type {Prompter} from '../src/lib/auth/prompt'
+import {askForAgents} from '../src/lib/skills'
 import {binPath, isolatedEnv, runCli, type CliResult} from './helpers/fixtures'
 
 const SOURCE = join('node_modules', '@reactivapp', 'mobile', 'skills')
 const NO_NETWORK = join(__dirname, 'helpers', 'no-network.mjs')
+
+// Single-quoted for sh, so a path with spaces or quotes stays one argument.
+const shellQuote = (value: string): string => `'${value.replace(/'/g, `'\\''`)}'`
 
 const skillMd = (name: string, body = 'Use this skill when working on the project.'): string =>
   `---\nname: ${name}\ndescription: Fixture skill ${name}\n---\n\n${body}\n`
@@ -107,9 +112,9 @@ describe('skills add and skills remove', () => {
     () => {
       mkdirSync(join(home, '.gemini'))
       // `script` gives the CLI a terminal; the answers arrive on it one by one.
-      const command = `node ${binPath} skills add`
+      const command = `node ${shellQuote(binPath)} skills add`
       const answers = `sleep 3; printf '2 3\\n'; sleep 2; printf '\\n'; sleep 3`
-      const result = spawnSync('sh', ['-c', `(${answers}) | script -qec "${command}" /dev/null`], {cwd: project, env, encoding: 'utf8', timeout: 30_000})
+      const result = spawnSync('sh', ['-c', `(${answers}) | script -qec ${shellQuote(command)} /dev/null`], {cwd: project, env, encoding: 'utf8', timeout: 30_000})
       const out = result.stdout.replace(/\u001b\[[0-9;]*[A-Za-z]/g, '')
       expect(out).toContain('Which AI tools should get the Reactiv skills?')
       expect(out).toMatch(/1\. \[x\] Gemini CLI\s+\.agents\/skills\s+\(detected\)/)
@@ -217,6 +222,71 @@ describe('skills add and skills remove', () => {
     expect(flat(again.stdout)).toContain('No Reactiv skills to remove')
   })
 
+  it('adds, updates and removes in a tool folder that is not a dot folder (OpenClaw reads skills/)', async () => {
+    expect((await skills(['add', '--agent', 'openclaw'])).code).toBe(0)
+    expect(list('skills')).toEqual(['reactiv-components', 'reactiv-screens'])
+    mkdirSync(join(project, 'skills', 'team-notes'))
+    writeFileSync(join(project, 'skills', 'team-notes', 'SKILL.md'), skillMd('team-notes'))
+
+    unship('reactiv-screens')
+    const update = await skills(['add'])
+    expect(update.code).toBe(0)
+    expect(list('skills')).toEqual(['reactiv-components', 'team-notes'])
+    expect(flat(update.stdout)).toContain('skills: 1 skill (0 added, 1 updated, 1 removed)')
+
+    const removal = await skills(['remove'])
+    expect(removal.code).toBe(0)
+    expect(list('skills')).toEqual(['team-notes'])
+    expect(read('skills/team-notes/SKILL.md')).toBe(skillMd('team-notes'))
+  })
+
+  it('never writes or deletes through a tool folder that links outside the project, and says so', async () => {
+    const shared = join(workDir, 'shared-skills')
+    mkdirSync(join(shared, 'reactiv-old'), {recursive: true})
+    writeFileSync(join(shared, 'reactiv-old', 'SKILL.md'), skillMd('reactiv-old'))
+    mkdirSync(join(project, '.claude'))
+    symlinkSync(shared, join(project, '.claude', 'skills'))
+    const untouched = tree(shared)
+
+    const add = await skills(['add', '--agent', 'claude-code', '--agent', 'codex'])
+    expect(add.code).toBe(0)
+    expect(list('.agents/skills')).toEqual(['reactiv-components', 'reactiv-screens'])
+    expect(tree(shared)).toEqual(untouched)
+    expect(flat(add.stderr)).toContain(`.claude/skills leads to ${shared}, outside the project, and the CLI only writes inside the project`)
+
+    const onlyOutside = await skills(['add', '--agent', 'claude-code'], {cwd: project})
+    expect(onlyOutside.code).toBe(0)
+    rmSync(join(project, '.agents'), {recursive: true, force: true})
+    const nothingInside = await skills(['add', '--agent', 'claude-code'])
+    expect(nothingInside.code).not.toBe(0)
+    expect(nothingInside.errorText).toContain('no tool folder inside the project to write to: .claude/skills leads to')
+
+    expect((await skills(['add', '--agent', 'codex'])).code).toBe(0)
+    const removal = await skills(['remove'])
+    expect(removal.code).toBe(0)
+    expect(existsSync(join(project, '.agents', 'skills'))).toBe(false)
+    expect(tree(shared)).toEqual(untouched)
+    expect(flat(removal.stderr)).toContain('.claude/skills leads to')
+  })
+
+  it('works through a tool folder that links to another folder inside the project', async () => {
+    mkdirSync(join(project, '.agents', 'skills'), {recursive: true})
+    mkdirSync(join(project, '.claude'))
+    symlinkSync(join('..', '.agents', 'skills'), join(project, '.claude', 'skills'))
+
+    expect((await skills(['add', '--agent', 'claude-code', '--agent', 'codex'])).code).toBe(0)
+    expect(list('.agents/skills')).toEqual(['reactiv-components', 'reactiv-screens'])
+    unship('reactiv-screens')
+    const update = await skills(['add'])
+    expect(update.code).toBe(0)
+    expect(list('.claude/skills')).toEqual(['reactiv-components'])
+
+    const removal = await skills(['remove'])
+    expect(removal.code).toBe(0)
+    expect(list('.agents/skills')).toEqual([])
+    expect(list('.claude/skills')).toEqual([])
+  })
+
   it('install is another name for add', async () => {
     const result = await skills(['install', '--agent', 'claude-code'])
     expect(result.code).toBe(0)
@@ -236,5 +306,22 @@ describe('skills add and skills remove', () => {
     expect(result.code).toBe(0)
     expect(result.stdout).toContain('skills add')
     expect(result.stdout).toContain('skills remove')
+  })
+})
+
+describe('the first-run question', () => {
+  const choices = [
+    {id: 'claude-code', name: 'Claude Code', dir: '.claude/skills', detected: false},
+    {id: 'codex', name: 'Codex', dir: '.agents/skills', detected: false},
+  ]
+  const answering = (answers: string[]): Prompter => ({interactive: true, line: async () => answers.shift() ?? '', hidden: async () => ''})
+
+  it('lets a valid choice be confirmed after several answers it could not use', async () => {
+    const prompter = answering(['x', '9', '', 'one', '2', ''])
+    expect(await askForAgents(prompter, choices, () => undefined)).toEqual(['codex'])
+  })
+
+  it('gives up after five answers it could not use', async () => {
+    await expect(askForAgents(answering(['x', 'x', 'x', 'x', 'x', '1', '']), choices, () => undefined)).rejects.toThrow('no AI tool was chosen')
   })
 })

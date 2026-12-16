@@ -138,14 +138,14 @@ What happens:
 1. The skills are read from `node_modules/@reactivapp/mobile/skills`. Only folders named `reactiv-<words>` (lowercase letters, digits and dashes) that hold a `SKILL.md` are taken; anything else there is ignored. Links are never followed, and only regular files are copied.
 2. On the first run (no `reactiv-*` skill anywhere in the project), the CLI asks which AI tools to add the skills for: a numbered list with the tools detected on this machine marked, followed by common ones. Press Enter to accept the marked tools, or type the numbers you want. Without a terminal, pass `--agent` or `--yes`.
 3. On later runs nothing is asked: every tool folder that already holds Reactiv skills is updated. The CLI keeps no state file; the folders themselves record which tools are in use.
-4. In each tool folder, a shipped skill that is missing is added, one that is present is replaced as a whole folder (files you added inside it are removed), and a `reactiv-*` skill the platform no longer ships is removed. Skills whose name does not start with `reactiv-` are never read, changed or removed.
+4. In each tool folder, a shipped skill that is missing is added, one that is present is replaced as a whole folder (files you added inside it are removed), and a `reactiv-*` skill the platform no longer ships is removed. `reactiv-` is a reserved prefix: the commands replace and remove every skill folder whose name starts with it, whoever made it, so give your own skills other names. Skills with any other name are never read, changed or removed.
 5. The output lists each folder with how many skills it holds and how many were added, updated and removed.
 
-Claude Code reads `.claude/skills`; most other tools read the shared `.agents/skills`. The skills are real copies, not links, so commit these folders and everyone working on the project gets the same skills. Run `reactiv skills add` again after `reactiv app upgrade` to bring them in line with the new platform version.
+Claude Code reads `.claude/skills`; most other tools read the shared `.agents/skills`. Both commands write and delete only inside the project: a tool folder that is a link to a folder outside the project is skipped with a warning that names it (a link to another folder inside the project works). The skills are real copies, not links, so commit these folders and everyone working on the project gets the same skills. Run `reactiv skills add` again after `reactiv app upgrade` to bring them in line with the new platform version.
 
 ### `reactiv skills remove`
 
-Removes every `reactiv-*` skill from every AI tool folder in the project and prints what it removed. Your own skills stay as they are; a skills folder is removed only when nothing else is left in it. Nothing is asked, and running it when there is nothing to remove succeeds.
+Removes every skill folder whose name starts with the reserved prefix `reactiv-` from every AI tool folder in the project, whoever made it, and prints what it removed. Skills with any other name stay as they are; a skills folder is removed only when nothing else is left in it. Nothing is asked, and running it when there is nothing to remove succeeds.
 
 ## Environment variables
 
