@@ -1,5 +1,5 @@
 import {execFileSync, spawn, spawnSync} from 'node:child_process'
-import {existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync} from 'node:fs'
+import {existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {delimiter, join} from 'node:path'
 import {afterEach, beforeEach, describe, expect, it} from 'vitest'
@@ -221,6 +221,23 @@ describe('the agent skills step in app init and app upgrade', () => {
       const quiet = await upgrade()
       expect(quiet.code).toBe(0)
       expect(`${quiet.stdout}${quiet.stderr}`.toLowerCase()).not.toContain('skill')
+    }, 120_000)
+
+    it('updates the folders inside the project and warns about a tool folder that leads outside it', async () => {
+      ship(skillSet('v1', {'reactiv-components': 'reactiv-components'}))
+      await scaffoldWith(['--agent', 'claude-code'])
+      const away = join(workDir, 'elsewhere')
+      mkdirSync(join(away, 'reactiv-components'), {recursive: true})
+      writeFileSync(join(away, 'reactiv-components', 'SKILL.md'), skillMd('reactiv-components', 'Outside.'))
+      mkdirSync(join(project, '.agents'))
+      symlinkSync(away, join(project, '.agents', 'skills'))
+      ship(skillSet('v2', {'reactiv-components': 'reactiv-components'}, 'Version two.'))
+      const result = await upgrade()
+      expect(result.code).toBe(0)
+      expect(flat(result.stderr)).toContain(`skipped .agents/skills leads to ${away}, outside the project`)
+      expect(readFileSync(join(project, '.claude', 'skills', 'reactiv-components', 'SKILL.md'), 'utf8')).toContain('Version two.')
+      expect(readFileSync(join(away, 'reactiv-components', 'SKILL.md'), 'utf8')).toContain('Outside.')
+      expect(flat(result.stdout)).toContain('agent skills .claude/skills: 1 skill (0 added, 1 updated, 0 removed)')
     }, 120_000)
 
     it('still upgrades when the skills step fails, with one warning', async () => {

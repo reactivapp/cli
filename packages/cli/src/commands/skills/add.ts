@@ -4,18 +4,7 @@ import * as path from 'node:path'
 
 import {createTerminalPrompter} from '../../lib/auth/prompt'
 import {PROJECT_CONFIG} from '../../lib/project'
-import {
-  addReactivSkills,
-  askForAgents,
-  describeFolder,
-  detectedOrDefaultAgents,
-  findInstalledSkills,
-  findShippedSkills,
-  skippedLine,
-  SkillsError,
-  toolChoices,
-  validateAgents,
-} from '../../lib/skills'
+import {addReactivSkills, askForAgents, describeFolder, describeOutside, detectedOrDefaultAgents, findInstalledSkills, findShippedSkills, SkillsError, toolChoices, validateAgents} from '../../lib/skills'
 
 export class SkillsAdd extends Command {
   static override description =
@@ -47,7 +36,7 @@ export class SkillsAdd extends Command {
     try {
       findShippedSkills(projectRoot)
       let agents = flags.agent ? await validateAgents(flags.agent) : []
-      const firstRun = (await findInstalledSkills(projectRoot)).size === 0
+      const firstRun = (await findInstalledSkills(projectRoot)).inside.size === 0
       if (firstRun && agents.length === 0) {
         if (flags.yes) agents = await detectedOrDefaultAgents(projectRoot)
         else {
@@ -66,12 +55,7 @@ export class SkillsAdd extends Command {
       throw error
     }
 
-    if (result.skipped.length > 0) {
-      renderWarning({
-        headline: 'Some AI tools were skipped',
-        body: result.skipped.map(skippedLine),
-      })
-    }
+    if (result.outside.length > 0) renderWarning({headline: 'Skipped tool folders outside the project', body: result.outside.map(describeOutside)})
     const dirs = result.folders.map(folder => folder.dir)
     renderSuccess({
       headline: 'Reactiv skills are up to date',

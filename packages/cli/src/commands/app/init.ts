@@ -12,7 +12,7 @@ import {assertSameRegistries, BootstrapRegistry, installWithRegistryAuth, skippe
 import {APP_DIR, PLATFORM_PACKAGES, readManifest} from '../../lib/layout'
 import {run} from '../../lib/npm'
 import {defaultBundleIdentifier, expandedName, expandTemplate, isSlug} from '../../lib/scaffold'
-import {addReactivSkills, askForAgents, detectedOrDefaultAgents, shipsSkills, skippedLine, toolChoices, validateAgents} from '../../lib/skills'
+import {addReactivSkills, askForAgents, detectedOrDefaultAgents, describeOutside, shipsSkills, toolChoices, validateAgents} from '../../lib/skills'
 
 const SKILLS_HINT = 'Add agent skills at any time: reactiv skills add'
 
@@ -244,7 +244,7 @@ export class AppInit extends Command {
         agents = prompter.interactive ? await askForAgents(prompter, await toolChoices(projectRoot), line => this.log(line)) : await detectedOrDefaultAgents(projectRoot)
       }
       const result = await addReactivSkills(projectRoot, agents)
-      for (const skip of result.skipped) this.warn(skippedLine(skip))
+      for (const folder of result.outside) this.warn(`skipped ${describeOutside(folder)}`)
       return result.folders.map(folder => folder.dir)
     } catch (error) {
       for (const entry of fs.readdirSync(projectRoot)) if (!before.has(entry)) fs.rmSync(path.join(projectRoot, entry), {recursive: true, force: true})

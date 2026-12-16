@@ -11,7 +11,7 @@ import {APP_DIR, assertDependenciesInSync, assertNpmrcFilesIgnored, assertWorksp
 import {npmEnv, runTee} from '../../lib/npm'
 import {loadProjectIdentity, PROJECT_CONFIG, type ProjectIdentity} from '../../lib/project'
 import {defaultBundleIdentifier} from '../../lib/scaffold'
-import {addReactivSkills, describeFolder, findInstalledSkills, shipsSkills, skippedLine} from '../../lib/skills'
+import {addReactivSkills, describeFolder, describeOutside, findInstalledSkills, shipsSkills} from '../../lib/skills'
 import {
   compareVersions,
   findDelegationSteps,
@@ -238,12 +238,13 @@ export class AppUpgrade extends Command {
    */
   private async updateSkills(projectRoot: string): Promise<string[]> {
     try {
-      if ((await findInstalledSkills(projectRoot)).size === 0) {
+      const installed = await findInstalledSkills(projectRoot)
+      if (installed.inside.size === 0 && installed.outside.length === 0) {
         if (shipsSkills(projectRoot)) this.log('Add agent skills: reactiv skills add')
         return []
       }
       const result = await addReactivSkills(projectRoot)
-      for (const skip of result.skipped) this.warn(skippedLine(skip))
+      for (const folder of result.outside) this.warn(`skipped ${describeOutside(folder)}`)
       return result.folders.map(folder => `agent skills ${describeFolder(folder)}`)
     } catch (error) {
       this.warn(`the agent skills were not updated (${error instanceof Error ? error.message : String(error)}) — run reactiv skills add once that is fixed`)
