@@ -28,6 +28,7 @@ import {
   describePublicEnv,
   findPublicReads,
   PUBLIC_ENV_FILE,
+  type PublicReads,
   type PublicVariable,
   readPublicEnv,
   writeSubmittedPublicEnv,
@@ -132,6 +133,7 @@ export class AppSubmit extends Command {
     let importWarnings: string[]
     let publicVariables: PublicVariable[]
     let unreadVariables: string[]
+    let publicReads: PublicReads
     try {
       validateEntryPointSource(fs.readFileSync(entryFile, 'utf8'), path.basename(entryFile))
       declaredPackages = readDeclaredPackages(layout)
@@ -139,13 +141,17 @@ export class AppSubmit extends Command {
       assertNpmrcFilesIgnored(projectRoot)
       publicVariables = readPublicEnv(projectRoot)
       assertNoOwnPublicEnv(sourceDir)
-      unreadVariables = assertPublicReadsSet(findPublicReads(projectRoot), publicVariables).unread
+      publicReads = findPublicReads(projectRoot)
+      unreadVariables = assertPublicReadsSet(publicReads.reads, publicVariables).unread
     } catch (error) {
       this.error(error instanceof Error ? error.message : String(error))
     }
     for (const warning of importWarnings) this.warn(warning)
     for (const name of unreadVariables) {
       this.log(`Note: ${name} is set in ${PUBLIC_ENV_FILE} but nothing in ${LIBRARY_SOURCE_DIR}/ reads Config.${name}.`)
+    }
+    for (const {file, line} of publicReads.unchecked) {
+      this.log(`Note: ${file}:${line} reads Config with a name that is not written out, so the CLI cannot check that ${PUBLIC_ENV_FILE} sets it.`)
     }
 
     const ctx = createAuthContext(this)
@@ -186,12 +192,17 @@ export class AppSubmit extends Command {
       }
       // Into the staged copy only, before the secret scan reads it.
       try {
+        assertNoOwnPublicEnv(path.join(stagingDir, LIBRARY_SOURCE_DIR))
+      } catch (error) {
+        this.error(error instanceof Error ? error.message : String(error))
+      }
+      try {
         writeSubmittedPublicEnv(stagingDir, publicVariables)
       } catch (error) {
         this.error(`could not write the PUBLIC_ variables into the staged ${LIBRARY_SOURCE_DIR}/ (did ${LIBRARY_SOURCE_DIR}/ change while submitting?): ${error instanceof Error ? error.message : String(error)}`)
       }
       try {
-        assertPublicReadsSet(findPublicReads(stagingDir), publicVariables)
+        assertPublicReadsSet(findPublicReads(stagingDir).reads, publicVariables)
       } catch (error) {
         this.error(error instanceof Error ? error.message : String(error))
       }

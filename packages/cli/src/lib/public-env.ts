@@ -1,5 +1,6 @@
 import * as fs from 'node:fs'
 import * as path from 'node:path'
+import ts from 'typescript'
 
 import {errorCode, writeFileAtomic} from './auth/files.js'
 import {SOURCE_EXTENSIONS} from './imports.js'
@@ -171,7 +172,8 @@ export const syncAppEnv = (appDir: string, variables: readonly PublicVariable[])
 
 // ---- reads in src/ (app submit) ----
 
-const CONFIG_READ = /\bConfig\.(PUBLIC_[A-Z0-9_]+)/g
+const CONFIG_MODULE = 'react-native-config'
+const PUBLIC_NAME = /^PUBLIC_[A-Z0-9_]+$/
 
 const listSourceFiles = (dir: string): string[] =>
   fs
@@ -183,18 +185,95 @@ const listSourceFiles = (dir: string): string[] =>
       return entry.isFile() && SOURCE_EXTENSIONS.some(extension => entry.name.endsWith(extension)) ? [full] : []
     })
 
-/** Every Config.PUBLIC_<NAME> read in the source files under root/src, with the files that read it. */
-export const findPublicReads = (root: string): Map<string, string[]> => {
-  const reads = new Map<string, string[]>()
-  for (const full of listSourceFiles(path.join(root, LIBRARY_SOURCE_DIR)).sort()) {
-    const file = path.relative(root, full).split(path.sep).join('/')
-    for (const match of fs.readFileSync(full, 'utf8').matchAll(CONFIG_READ)) {
-      const files = reads.get(match[1]) ?? []
-      if (!files.includes(file)) files.push(file)
-      reads.set(match[1], files)
+const scriptKindFor = (fileName: string): ts.ScriptKind => {
+  if (fileName.endsWith('.tsx')) return ts.ScriptKind.TSX
+  if (fileName.endsWith('.jsx')) return ts.ScriptKind.JSX
+  if (/\.[cm]?ts$/.test(fileName)) return ts.ScriptKind.TS
+  return ts.ScriptKind.JS
+}
+
+export interface UncheckedRead {
+  file: string
+  line: number
+}
+
+export interface PublicReads {
+  /** Each PUBLIC_ name read, with the files that read it. */
+  reads: Map<string, string[]>
+  /** Reads whose name is not a literal, so they cannot be checked. */
+  unchecked: UncheckedRead[]
+}
+
+const literalName = (node: ts.Node | undefined): string | undefined =>
+  node !== undefined && (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) ? node.text : undefined
+
+/** The names a parsed source file reads from the default import of react-native-config. */
+export const collectPublicReads = (source: string, fileName: string): {names: string[]; unchecked: number[]} => {
+  const sourceFile = ts.createSourceFile(fileName, source, ts.ScriptTarget.Latest, true, scriptKindFor(fileName))
+  const locals = new Set<string>()
+  for (const statement of sourceFile.statements) {
+    if (
+      ts.isImportDeclaration(statement) &&
+      literalName(statement.moduleSpecifier) === CONFIG_MODULE &&
+      statement.importClause?.name !== undefined &&
+      !statement.importClause.isTypeOnly
+    ) {
+      locals.add(statement.importClause.name.text)
     }
   }
-  return reads
+  const names: string[] = []
+  const unchecked: number[] = []
+  if (locals.size === 0) return {names, unchecked}
+  const lineOf = (node: ts.Node): number => sourceFile.getLineAndCharacterOfPosition(node.getStart(sourceFile)).line + 1
+  const isConfig = (node: ts.Expression): boolean => {
+    let inner = node
+    while (ts.isParenthesizedExpression(inner) || ts.isNonNullExpression(inner)) inner = inner.expression
+    return ts.isIdentifier(inner) && locals.has(inner.text)
+  }
+  const add = (name: string): void => {
+    if (PUBLIC_NAME.test(name)) names.push(name)
+  }
+  const visit = (node: ts.Node): void => {
+    if (ts.isPropertyAccessExpression(node) && isConfig(node.expression)) {
+      add(node.name.text)
+    } else if (ts.isElementAccessExpression(node) && isConfig(node.expression)) {
+      const name = literalName(node.argumentExpression)
+      if (name === undefined) unchecked.push(lineOf(node))
+      else add(name)
+    } else if (ts.isVariableDeclaration(node) && node.initializer !== undefined && isConfig(node.initializer) && ts.isObjectBindingPattern(node.name)) {
+      for (const element of node.name.elements) {
+        const key = element.propertyName ?? element.name
+        if (element.dotDotDotToken !== undefined) unchecked.push(lineOf(element))
+        else if (ts.isIdentifier(key) || ts.isStringLiteral(key)) add(key.text)
+        else if (ts.isComputedPropertyName(key) && literalName(key.expression) !== undefined) add(literalName(key.expression) as string)
+        else unchecked.push(lineOf(element))
+      }
+    }
+    ts.forEachChild(node, visit)
+  }
+  visit(sourceFile)
+  return {names, unchecked}
+}
+
+/**
+ * Every PUBLIC_ name the source files under root/src read from the default
+ * import of react-native-config: Config.NAME, Config['NAME'] and
+ * const {NAME} = Config. Comments and strings are not reads.
+ */
+export const findPublicReads = (root: string): PublicReads => {
+  const reads = new Map<string, string[]>()
+  const unchecked: UncheckedRead[] = []
+  for (const full of listSourceFiles(path.join(root, LIBRARY_SOURCE_DIR)).sort()) {
+    const file = path.relative(root, full).split(path.sep).join('/')
+    const found = collectPublicReads(fs.readFileSync(full, 'utf8'), file)
+    for (const name of found.names) {
+      const files = reads.get(name) ?? []
+      if (!files.includes(file)) files.push(file)
+      reads.set(name, files)
+    }
+    for (const line of found.unchecked) unchecked.push({file, line})
+  }
+  return {reads, unchecked}
 }
 
 export interface PublicReadCheck {

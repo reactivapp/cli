@@ -9,6 +9,7 @@ import {
   APP_ENV_BLOCK_START,
   assertNoOwnPublicEnv,
   assertPublicReadsSet,
+  collectPublicReads,
   describePublicEnv,
   findPublicReads,
   parsePublicEnv,
@@ -245,18 +246,62 @@ describe('files on disk', () => {
   })
 
   describe('reads in src/', () => {
-    it('finds Config.PUBLIC_ reads per name with the files that read them', () => {
+    const IMPORT = "import Config from 'react-native-config'\n"
+    const readsIn = (source: string, fileName = 'a.ts') => collectPublicReads(source, fileName)
+
+    it('finds reads per name with the files that read them, only through the default import', () => {
       mkdirSync(join(root, 'src', 'deep'), {recursive: true})
-      writeFileSync(join(root, 'src', 'a.ts'), "import Config from 'react-native-config'\nexport const u = Config.PUBLIC_API_URL + Config.PUBLIC_API_URL\n")
-      writeFileSync(join(root, 'src', 'deep', 'b.tsx'), 'export const x = [Config.PUBLIC_API_URL, Config.PUBLIC_FLAG]\n')
-      writeFileSync(join(root, 'src', 'notes.md'), 'Config.PUBLIC_IN_DOCS\n')
-      writeFileSync(join(root, 'src', 'c.ts'), 'export const y = MyConfig.PUBLIC_OTHER + Config.public_lower\n')
-      expect(findPublicReads(root)).toEqual(
-        new Map([
+      writeFileSync(join(root, 'src', 'a.ts'), `${IMPORT}export const u = Config.PUBLIC_API_URL + Config.PUBLIC_API_URL\n`)
+      writeFileSync(join(root, 'src', 'deep', 'b.tsx'), `${IMPORT}export const x = [Config.PUBLIC_API_URL, Config.PUBLIC_FLAG]\n`)
+      writeFileSync(join(root, 'src', 'notes.md'), `${IMPORT}Config.PUBLIC_IN_DOCS\n`)
+      writeFileSync(join(root, 'src', 'c.ts'), `${IMPORT}export const y = MyConfig.PUBLIC_OTHER + Config.public_lower\n`)
+      writeFileSync(join(root, 'src', 'd.ts'), 'export const z = Config.PUBLIC_NOT_IMPORTED\n')
+      expect(findPublicReads(root)).toEqual({
+        reads: new Map([
           ['PUBLIC_API_URL', ['src/a.ts', 'src/deep/b.tsx']],
           ['PUBLIC_FLAG', ['src/deep/b.tsx']],
         ]),
-      )
+        unchecked: [],
+      })
+    })
+
+    it('finds a read written across lines', () => {
+      expect(readsIn(`${IMPORT}export const u = Config\n  .PUBLIC_API_URL\n`).names).toEqual(['PUBLIC_API_URL'])
+    })
+
+    it('does not count comments or strings', () => {
+      const source = `${IMPORT}// Config.PUBLIC_OLD\n/* Config.PUBLIC_OLDER */\nexport const s = 'Config.PUBLIC_IN_STRING'\nexport const t = \`Config.PUBLIC_IN_TEMPLATE\`\n`
+      expect(readsIn(source)).toEqual({names: [], unchecked: []})
+    })
+
+    it('follows the local name of the default import', () => {
+      expect(readsIn("import Env from 'react-native-config'\nexport const u = [Env.PUBLIC_A, Config.PUBLIC_B]\n").names).toEqual(['PUBLIC_A'])
+    })
+
+    it('counts element access with a string literal', () => {
+      expect(readsIn(`${IMPORT}export const u = [Config['PUBLIC_A'], Config["PUBLIC_B"], Config[\`PUBLIC_C\`]]\n`).names).toEqual(['PUBLIC_A', 'PUBLIC_B', 'PUBLIC_C'])
+    })
+
+    it('counts object destructuring, with and without a rename', () => {
+      const source = `${IMPORT}const {PUBLIC_A, PUBLIC_B: b, 'PUBLIC_C': c, ['PUBLIC_D']: d} = Config\nexport const all = [PUBLIC_A, b, c, d]\n`
+      expect(readsIn(source).names).toEqual(['PUBLIC_A', 'PUBLIC_B', 'PUBLIC_C', 'PUBLIC_D'])
+    })
+
+    it('reports a read whose name is not a literal as unchecked, with its line, and does not count it', () => {
+      const source = `${IMPORT}const name = 'PUBLIC_A'\nexport const u = Config[name]\nconst {[name]: v, ...rest} = Config\nexport const w = [v, rest]\n`
+      expect(readsIn(source)).toEqual({names: [], unchecked: [3, 4, 4]})
+      mkdirSync(join(root, 'src'), {recursive: true})
+      writeFileSync(join(root, 'src', 'a.ts'), source)
+      expect(findPublicReads(root).unchecked).toEqual([
+        {file: 'src/a.ts', line: 3},
+        {file: 'src/a.ts', line: 4},
+        {file: 'src/a.ts', line: 4},
+      ])
+    })
+
+    it('ignores names outside the PUBLIC_ pattern and type-only imports', () => {
+      expect(readsIn(`${IMPORT}export const u = [Config.API_URL, Config['public_x']]\n`).names).toEqual([])
+      expect(readsIn("import type Config from 'react-native-config'\nexport type T = typeof Config.PUBLIC_A\n").names).toEqual([])
     })
 
     it('stops on a name that is read and not set, with the names and the files', () => {

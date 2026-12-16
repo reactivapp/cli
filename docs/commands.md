@@ -109,7 +109,7 @@ const apiUrl = Config.PUBLIC_API_URL
 
 `reactiv app submit`, and its dry run, check the file again and:
 
-- stop when `src/` reads a `Config.PUBLIC_<NAME>` that `.env` does not set, naming the variables and the files that read them; a variable that is set and never read is only noted;
+- stop when `src/` reads a variable that `.env` does not set, naming the variables and the files that read them; a variable that is set and never read is only noted. A read is `Config.PUBLIC_NAME`, `Config['PUBLIC_NAME']` or `const {PUBLIC_NAME} = Config` (a rename is fine) on the default import of `react-native-config`, whatever you name it. Comments and strings are not reads. A read whose name is not written out, such as `Config[name]`, cannot be checked: the CLI notes its file and line and carries on;
 - refuse a `src/public.env` of your own, because that name is reserved;
 - write `src/public.env` into the staged copy that is packed (never into your project): one `NAME=value` line per variable, sorted by name, with no comments or blank lines. Without variables the file is not written;
 - scan that file for credentials with the rest of the submission;

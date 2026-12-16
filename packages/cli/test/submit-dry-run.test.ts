@@ -722,13 +722,72 @@ describe('app submit against a mock vending API and a fixture registry', () => {
     }, 30_000)
 
     it('re-checks the staged src/ so a read added during login never reaches the pack', async () => {
-      await plantDuringLogin(() => writeFileSync(join(projectDir, 'src', 'late.ts'), 'export const late = Config.PUBLIC_LATE\n'))
+      supplyConfig()
+      await plantDuringLogin(() => writeFileSync(join(projectDir, 'src', 'late.ts'), "import Config from 'react-native-config'\nexport const late = Config.PUBLIC_LATE\n"))
       const failure = await submit(['0.1.7'], {dryRun: false})
       expect(failure.code).not.toBe(0)
       expect(flat(failure.stderr)).toContain('PUBLIC_LATE: src/late.ts')
       expect(mock.requests.filter(request => request.path === '/v1/tokens')).not.toEqual([])
       expect(npmCalls('publish')).toEqual([])
     }, 30_000)
+
+    it('does not count a commented-out read or a string as a read, with no .env', async () => {
+      supplyConfig()
+      writeFileSync(
+        join(projectDir, 'src', 'customizations', 'settings.ts'),
+        "import Config from 'react-native-config'\n// const old = Config.PUBLIC_OLD\nexport const label = 'Config.PUBLIC_IN_TEXT'\nexport const config = Config\n",
+      )
+      const result = await submit(['0.1.7'])
+      expect(result.code).toBe(0)
+      expect(result.stdout).toContain('Dry run complete (publish skipped)')
+    }, 30_000)
+
+    it('stops on a read written across lines that the .env does not set', async () => {
+      supplyConfig()
+      writeFileSync(join(projectDir, 'src', 'customizations', 'settings.ts'), "import Config from 'react-native-config'\nexport const url = Config\n  .PUBLIC_API_URL\n")
+      const failure = await submit(['0.1.7'])
+      expect(failure.code).not.toBe(0)
+      expect(flat(failure.stderr)).toContain('PUBLIC_API_URL: src/customizations/settings.ts')
+    }, 30_000)
+
+    it('counts element access and destructuring reads', async () => {
+      supplyConfig()
+      writeFileSync(
+        join(projectDir, 'src', 'customizations', 'settings.ts'),
+        "import Env from 'react-native-config'\nconst {PUBLIC_B: b} = Env\nexport const both = [Env['PUBLIC_A'], b]\n",
+      )
+      writeFileSync(join(projectDir, '.env'), 'PUBLIC_A=1\n')
+      const failure = await submit(['0.1.7'])
+      expect(failure.code).not.toBe(0)
+      expect(flat(failure.stderr)).toContain('PUBLIC_B: src/customizations/settings.ts')
+      expect(flat(failure.stderr)).not.toContain('PUBLIC_A:')
+    }, 30_000)
+
+    it('notes a read whose name is not written out, with its file and line, and still completes', async () => {
+      supplyConfig()
+      writeFileSync(
+        join(projectDir, 'src', 'customizations', 'settings.ts'),
+        "import Config from 'react-native-config'\nconst key = 'PUBLIC_A'\nexport const value = Config[key]\n",
+      )
+      const result = await submit(['0.1.7'])
+      expect(result.code).toBe(0)
+      expect(result.stdout).toContain(
+        'Note: src/customizations/settings.ts:3 reads Config with a name that is not written out, so the CLI cannot check that .env sets it.',
+      )
+      expect(result.stdout).toContain('Dry run complete (publish skipped)')
+    }, 30_000)
+
+    for (const name of ['public.env', 'Public.ENV']) {
+      it(`refuses a src/${name} that appears in the staged copy during login, and publishes nothing`, async () => {
+        writeFileSync(join(projectDir, '.env'), 'PUBLIC_UNUSED=1\n')
+        await plantDuringLogin(() => writeFileSync(join(projectDir, 'src', name), 'PUBLIC_SNEAKY=1\n'))
+        const failure = await submit(['0.1.7'], {dryRun: false})
+        expect(failure.code).not.toBe(0)
+        expect(flat(failure.stderr)).toContain(`src/${name} is reserved`)
+        expect(failure.stdout).not.toContain('PUBLIC_ variables written')
+        expect(npmCalls('publish')).toEqual([])
+      }, 30_000)
+    }
 
     it('notes a name that is set and never read, and still completes', async () => {
       writeFileSync(join(projectDir, '.env'), 'PUBLIC_UNUSED=1\n')
