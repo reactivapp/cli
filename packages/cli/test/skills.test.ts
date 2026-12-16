@@ -68,6 +68,7 @@ describe('skills add and skills remove', () => {
     expect(out).toContain('.claude/skills: 2 skills (2 added, 0 updated, 0 removed)')
     expect(out).toContain('.agents/skills: 2 skills (2 added, 0 updated, 0 removed)')
     expect(out).toContain('Commit .agents/skills and .claude/skills')
+    expect(out).toContain('reactiv app upgrade keeps them up to date')
   })
 
   it('with --yes, adds the skills for the tools detected on this machine', async () => {

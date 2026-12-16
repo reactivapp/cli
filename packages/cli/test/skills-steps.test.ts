@@ -1,0 +1,237 @@
+import {execFileSync, spawn, spawnSync} from 'node:child_process'
+import {existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync} from 'node:fs'
+import {tmpdir} from 'node:os'
+import {delimiter, join} from 'node:path'
+import {afterEach, beforeEach, describe, expect, it} from 'vitest'
+
+import {API_KEY, binPath, isolatedEnv, MERCHANT, meResponse, runCli, startMockVending, tokenResponse} from './helpers/fixtures'
+import {buildTemplateTarball, installNpmShim} from './helpers/npm-shim'
+
+const A = '2608.13.1'
+const B = '2610.9.3'
+const SKILLS_HINT = 'Add agent skills at any time: reactiv skills add'
+
+const skillMd = (name: string, body = 'Use this skill when working on the project.'): string =>
+  `---\nname: ${name}\ndescription: Fixture skill ${name}\n---\n\n${body}\n`
+
+describe('the agent skills step in app init and app upgrade', () => {
+  let workDir: string
+  let mock: Awaited<ReturnType<typeof startMockVending>>
+  let env: NodeJS.ProcessEnv
+  let project: string
+
+  const flat = (text: string): string => text.replace(/[│╭╮╰╯─]/g, ' ').replace(/\s*›\s*/g, ' ').replace(/\s+/g, ' ')
+  const git = (args: string[]): string => execFileSync('git', args, {cwd: project, encoding: 'utf8', env}).trim()
+  const list = (dir: string): string[] => (existsSync(join(project, dir)) ? readdirSync(join(project, dir)).sort() : [])
+
+  /** A folder of skills for the fake platform package to ship; `names` maps a folder to the name in its SKILL.md. */
+  const skillSet = (label: string, names: Record<string, string>, body?: string): string => {
+    const dir = join(workDir, `skills-${label}`)
+    for (const [folder, name] of Object.entries(names)) {
+      mkdirSync(join(dir, folder), {recursive: true})
+      writeFileSync(join(dir, folder, 'SKILL.md'), skillMd(name, body))
+    }
+    return dir
+  }
+  const ship = (dir: string | undefined): void => {
+    env = {...env, FAKE_MOBILE_SKILLS: dir ?? ''}
+  }
+
+  const init = (args: string[] = []) => runCli(['app', 'init', '--app-uuid', MERCHANT.appUuid, '--path', workDir, ...args], {cwd: workDir, env})
+  const upgrade = (args: string[] = []) => runCli(['app', 'upgrade', ...args], {cwd: project, env})
+
+  beforeEach(async () => {
+    workDir = realpathSync(mkdtempSync(join(tmpdir(), 'init-upgrade-')))
+    mock = await startMockVending({
+      'GET /v1/me': () => ({status: 200, body: meResponse()}),
+      'POST /v1/tokens': () => ({status: 200, body: tokenResponse()}),
+    })
+    const templateDir = join(workDir, 'tpl')
+    mkdirSync(templateDir)
+    const shim = installNpmShim(workDir, buildTemplateTarball(templateDir))
+    const home = join(workDir, 'home')
+    mkdirSync(home)
+    env = isolatedEnv(home, {
+      ...shim.env,
+      PATH: `${shim.binDir}${delimiter}${process.env.PATH ?? ''}`,
+      REACTIV_VENDING_API_URL: mock.url,
+      REACTIV_API_KEY: API_KEY,
+      FAKE_MOBILE_LATEST: A,
+      FAKE_MOBILE_VERSIONS: JSON.stringify([A, B]),
+    })
+    // AI tools are detected from the fixture home only.
+    for (const key of Object.keys(env)) if (/^(CLAUDE_CONFIG_DIR|[A-Z]+_HOME)$/.test(key)) delete env[key]
+    project = join(workDir, 'acme')
+  })
+
+  afterEach(async () => {
+    await mock.close()
+    rmSync(workDir, {recursive: true, force: true})
+  })
+
+  describe('app init', () => {
+    it('with a platform package that ships no skills, asks and prints nothing about skills, even with --skills', async () => {
+      for (const args of [[], ['--skills']]) {
+        rmSync(project, {recursive: true, force: true})
+        const result = await init(args)
+        expect(result.code).toBe(0)
+        expect(`${result.stdout}${result.stderr}`.toLowerCase()).not.toContain('skill')
+        expect(git(['ls-files']).split('\n').filter(file => file.startsWith('.claude') || file.startsWith('.agents'))).toEqual([])
+      }
+    }, 120_000)
+
+    it('without a terminal and without a flag, adds nothing and prints the hint', async () => {
+      ship(skillSet('v1', {'reactiv-components': 'reactiv-components'}))
+      const result = await init()
+      expect(result.code).toBe(0)
+      expect(result.stdout).toContain(SKILLS_HINT)
+      expect(existsSync(join(project, '.claude'))).toBe(false)
+      expect(existsSync(join(project, '.agents'))).toBe(false)
+    }, 60_000)
+
+    it('--no-skills adds nothing and prints the hint', async () => {
+      ship(skillSet('v1', {'reactiv-components': 'reactiv-components'}))
+      const result = await init(['--no-skills'])
+      expect(result.code).toBe(0)
+      expect(result.stdout).toContain(SKILLS_HINT)
+      expect(existsSync(join(project, '.claude'))).toBe(false)
+    }, 60_000)
+
+    it('--agent adds the skills before the initial commit', async () => {
+      ship(skillSet('v1', {'reactiv-components': 'reactiv-components', 'reactiv-screens': 'reactiv-screens'}))
+      const result = await init(['--agent', 'claude-code'])
+      expect(result.code).toBe(0)
+      expect(git(['ls-files', '.claude'])).toBe('.claude/skills/reactiv-components/SKILL.md\n.claude/skills/reactiv-screens/SKILL.md')
+      expect(git(['status', '--porcelain'])).toBe('')
+      expect(git(['rev-list', '--count', 'HEAD'])).toBe('1')
+      expect(existsSync(join(project, '.agents'))).toBe(false)
+      expect(flat(result.stdout)).toContain('agent skills: .claude/skills')
+      expect(result.stdout).not.toContain(SKILLS_HINT)
+    }, 60_000)
+
+    it('--skills without a terminal adds the skills for the detected tools', async () => {
+      ship(skillSet('v1', {'reactiv-components': 'reactiv-components'}))
+      mkdirSync(join(workDir, 'home', '.cursor'))
+      const result = await init(['--skills'])
+      expect(result.code).toBe(0)
+      expect(list('.agents/skills')).toEqual(['reactiv-components'])
+      expect(existsSync(join(project, '.claude'))).toBe(false)
+      expect(git(['ls-files', '.agents'])).toBe('.agents/skills/reactiv-components/SKILL.md')
+    }, 60_000)
+
+    it('refuses an unknown --agent, and --agent with --no-skills, before anything is created', async () => {
+      ship(skillSet('v1', {'reactiv-components': 'reactiv-components'}))
+      const unknown = await init(['--agent', 'not-a-tool'])
+      expect(unknown.code).not.toBe(0)
+      expect(flat(unknown.errorText)).toContain('unknown AI tool "not-a-tool" — pass one of:')
+      const conflict = await init(['--no-skills', '--agent', 'claude-code'])
+      expect(conflict.code).not.toBe(0)
+      expect(flat(conflict.errorText)).toContain('--agent cannot be combined with --no-skills')
+      expect(existsSync(project)).toBe(false)
+      expect(mock.requests).toEqual([])
+    }, 60_000)
+
+    it('still scaffolds and commits when the skills step fails, with a warning, the hint and no skill folders', async () => {
+      // The SKILL.md names a different skill than its folder, so the copy finds nothing to install.
+      ship(skillSet('broken', {'reactiv-components': 'reactiv-other'}))
+      const result = await init(['--agent', 'claude-code'])
+      expect(result.code).toBe(0)
+      expect(flat(result.stderr)).toContain('the agent skills were not added (the installed platform package ships no agent skills')
+      expect(flat(result.stderr)).toContain(SKILLS_HINT)
+      expect(existsSync(join(project, '.claude'))).toBe(false)
+      expect(git(['status', '--porcelain'])).toBe('')
+      expect(git(['rev-list', '--count', 'HEAD'])).toBe('1')
+    }, 60_000)
+
+    // `script` gives the CLI a terminal; the answers arrive on it one by one. Asynchronous, so the mock API keeps answering.
+    const onTerminal = (answers: string[]): Promise<string> =>
+      new Promise((resolve, reject) => {
+        const command = `node ${binPath} app init --app-uuid ${MERCHANT.appUuid} --path ${workDir}`
+        const feed = answers.map(answer => `sleep 5; printf '${answer}\\n'`).join('; ')
+        const child = spawn('sh', ['-c', `(${feed}; sleep 5) | script -qec "${command}" /dev/null`], {cwd: workDir, env})
+        let out = ''
+        child.stdout.on('data', chunk => (out += chunk))
+        child.on('error', reject)
+        child.on('close', () => resolve(out.replace(/\u001b\[[0-9;]*[A-Za-z]/g, '')))
+      })
+    const hasScript = process.platform === 'linux' && spawnSync('script', ['--version']).status === 0
+
+    it.skipIf(!hasScript)('on a terminal, asks first; Enter goes on to the tool question', async () => {
+      ship(skillSet('v1', {'reactiv-components': 'reactiv-components'}))
+      mkdirSync(join(workDir, 'home', '.claude'))
+      const out = await onTerminal(['', ''])
+      expect(out).toContain('Add Reactiv agent skills for your AI coding tool? (Y/n)')
+      expect(out).toContain('Which AI tools should get the Reactiv skills?')
+      expect(out).toMatch(/1\. \[x\] Claude Code\s+\.claude\/skills\s+\(detected\)/)
+      expect(git(['ls-files', '.claude'])).toBe('.claude/skills/reactiv-components/SKILL.md')
+    }, 60_000)
+
+    it.skipIf(!hasScript)('on a terminal, n skips the skills and prints the hint', async () => {
+      ship(skillSet('v1', {'reactiv-components': 'reactiv-components'}))
+      const out = await onTerminal(['n'])
+      expect(out).toContain('Add Reactiv agent skills for your AI coding tool? (Y/n)')
+      expect(out).toContain(SKILLS_HINT)
+      expect(out).not.toContain('Which AI tools')
+      expect(existsSync(join(project, '.claude'))).toBe(false)
+      expect(existsSync(join(project, '.agents'))).toBe(false)
+    }, 60_000)
+  })
+
+  describe('app upgrade', () => {
+    const scaffoldWith = async (args: string[]): Promise<void> => {
+      expect((await init(args)).code).toBe(0)
+      env = {...env, FAKE_MOBILE_LATEST: B}
+    }
+
+    it('updates the skills already in the project and reports each folder in the summary', async () => {
+      ship(skillSet('v1', {'reactiv-components': 'reactiv-components', 'reactiv-screens': 'reactiv-screens'}))
+      await scaffoldWith(['--agent', 'claude-code', '--agent', 'universal'])
+      ship(skillSet('v2', {'reactiv-components': 'reactiv-components', 'reactiv-navigation': 'reactiv-navigation'}, 'Version two.'))
+      const result = await upgrade()
+      expect(result.code).toBe(0)
+      for (const dir of ['.claude/skills', '.agents/skills']) {
+        expect(list(dir)).toEqual(['reactiv-components', 'reactiv-navigation'])
+        expect(readFileSync(join(project, dir, 'reactiv-components', 'SKILL.md'), 'utf8')).toContain('Version two.')
+      }
+      const out = flat(result.stdout)
+      expect(out).toContain('agent skills .claude/skills: 2 skills (1 added, 1 updated, 1 removed)')
+      expect(out).toContain('agent skills .agents/skills: 2 skills (1 added, 1 updated, 1 removed)')
+      expect(out.indexOf('agent skills .claude/skills')).toBeGreaterThan(out.indexOf('Running the project typecheck'))
+    }, 120_000)
+
+    it('--no-skills leaves the skills as they are', async () => {
+      ship(skillSet('v1', {'reactiv-components': 'reactiv-components', 'reactiv-screens': 'reactiv-screens'}))
+      await scaffoldWith(['--agent', 'claude-code'])
+      ship(skillSet('v2', {'reactiv-navigation': 'reactiv-navigation'}))
+      const result = await upgrade(['--no-skills'])
+      expect(result.code).toBe(0)
+      expect(list('.claude/skills')).toEqual(['reactiv-components', 'reactiv-screens'])
+      expect(result.stdout).not.toContain('agent skills')
+    }, 120_000)
+
+    it('without skills in the project, prints one hint when the new package ships skills and nothing when it ships none', async () => {
+      await scaffoldWith([])
+      ship(skillSet('v2', {'reactiv-components': 'reactiv-components'}))
+      const hinted = await upgrade()
+      expect(hinted.code).toBe(0)
+      expect(hinted.stdout.split('\n').filter(line => line.includes('skill'))).toEqual(['Add agent skills: reactiv skills add'])
+      expect(existsSync(join(project, '.claude'))).toBe(false)
+
+      ship(undefined)
+      const quiet = await upgrade()
+      expect(quiet.code).toBe(0)
+      expect(`${quiet.stdout}${quiet.stderr}`.toLowerCase()).not.toContain('skill')
+    }, 120_000)
+
+    it('still upgrades when the skills step fails, with one warning', async () => {
+      ship(skillSet('v1', {'reactiv-components': 'reactiv-components'}))
+      await scaffoldWith(['--agent', 'claude-code'])
+      ship(skillSet('broken', {'reactiv-components': 'reactiv-other'}))
+      const result = await upgrade()
+      expect(result.code).toBe(0)
+      expect(flat(result.stderr)).toContain('the agent skills were not updated (the installed platform package ships no agent skills')
+      expect(flat(result.stdout)).toContain(`Upgraded to @reactivapp/mobile@${B}`)
+      expect(list('.claude/skills')).toEqual(['reactiv-components'])
+    }, 120_000)
+  })
+})

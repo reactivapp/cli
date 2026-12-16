@@ -42,7 +42,7 @@ Prints the merchant and app UUID, the key label and holder, the key's expiry, th
 Scaffolds a new project from the current `@reactivapp/app-template`.
 
 ```
-reactiv app init [--path <dir>] [--bundle-id <id>] [--app-uuid <uuid>] [--skip-install] [--package-manager npm]
+reactiv app init [--path <dir>] [--bundle-id <id>] [--app-uuid <uuid>] [--skip-install] [--package-manager npm] [--[no-]skills] [--agent <id>]...
 ```
 
 | Flag | Effect |
@@ -52,6 +52,8 @@ reactiv app init [--path <dir>] [--bundle-id <id>] [--app-uuid <uuid>] [--skip-i
 | `--bundle-id` | iOS bundle identifier. Default: `com.reactiv.<slug without dashes>`. |
 | `--skip-install` | Skip the `npm install` at the project root. |
 | `--package-manager` | Only `npm` is supported today. |
+| `--skills`, `--no-skills` | Add, or do not add, the [agent skills](#agent-skills) the platform package ships, without asking. Without either, the CLI asks on a terminal and adds nothing otherwise. |
+| `--agent <id>` | Add the agent skills for this AI tool (repeatable), as `reactiv skills add --agent` does; implies `--skills`. An unknown id is refused before anything is created. |
 
 What happens:
 
@@ -59,7 +61,8 @@ What happens:
 2. The current platform version and its pinned `react` and `react-native` versions are read from the registry, and the template is downloaded with npm so the transcript shows where it came from.
 3. The template is expanded into `<path>/<slug>`, which must not exist or must be empty. A `git init` follows, and the CLI refuses to continue if the scaffold's `.gitignore` does not ignore `.npmrc`.
 4. Dependencies are installed once at the project root (`app/` is an npm workspace of it) with install scripts turned off, development dependencies included whatever `NODE_ENV` says, and without npm's automatic peer installation (`--legacy-peer-deps`), so a peer a transitive package asks for never enters the project uninvited. The CLI tells you which packages declared an install script so you can run `npm rebuild` at the project root if the native build needs it.
-5. An initial commit is created. If anything fails, what this run created is removed so you can fix the cause and run again.
+5. If the installed platform package ships [agent skills](#agent-skills), they are offered: on a terminal the CLI asks "Add Reactiv agent skills for your AI coding tool? (Y/n)" and then which tools, as `reactiv skills add` does on a first run. `--skills` without `--agent` and without a terminal uses the detected tools, as `reactiv skills add --yes` does. When the skills are not added, one line says how to add them later (`reactiv skills add`). This step never stops the scaffold: if it fails, a warning says so and the scaffold goes on without skills. When the platform package ships no skills, the step does nothing and prints nothing.
+6. An initial commit is created, including the skills folders. If anything fails, what this run created is removed so you can fix the cause and run again.
 
 ### `reactiv app run ios`
 
@@ -81,19 +84,21 @@ Before building, the CLI checks that `app/package.json` declares only the platfo
 Moves the project to another `@reactivapp/mobile` platform version.
 
 ```
-reactiv app upgrade [--to <version>]
+reactiv app upgrade [--to <version>] [--no-skills]
 ```
 
 | Flag | Effect |
 | --- | --- |
 | `--to` | An exact version to move to. Required to move to an older version. Default: the version `reactiv app init` installs today. |
+| `--no-skills` | Leave the agent skills in the project as they are. |
 
 What happens:
 
 1. The target version and its pinned `react` and `react-native` are resolved from the registry. Without `--to`, a target older than the project's current version is refused.
 2. `package.json` (`peerDependencies`) and `app/package.json` (`dependencies`) are updated to the new trio and the project is reinstalled once at the root with install scripts off and `--legacy-peer-deps`.
 3. The current template's toolchain files (`app/metro.config.js`, `app/babel.config.js`, `app/react-native.config.js`, `tsconfig.json`, `app/ios/Podfile`) are compared with yours. Differences are printed for you to apply by hand; the CLI does not overwrite them.
-4. `npm run typecheck` runs at the project root.
+4. If the project has Reactiv [agent skills](#agent-skills), they are updated to the ones the new platform version ships, as `reactiv skills add` does on a later run, and the summary lists each folder with what was added, updated and removed. Without skills in the project, one line points to `reactiv skills add` when the new platform package ships some. Nothing is asked, and a failure here is a warning, not a failed upgrade.
+5. `npm run typecheck` runs at the project root.
 
 The CLI never runs `pod install` for you; it prints the step. If the typecheck fails or the dependencies are out of sync afterwards, the change stays in place and the output ends with the rollback command (`reactiv app upgrade --to <previous version>`).
 
@@ -141,7 +146,7 @@ What happens:
 4. In each tool folder, a shipped skill that is missing is added, one that is present is replaced as a whole folder (files you added inside it are removed), and a `reactiv-*` skill the platform no longer ships is removed. Skills whose name does not start with `reactiv-` are never read, changed or removed.
 5. The output lists each folder with how many skills it holds and how many were added, updated and removed.
 
-Claude Code reads `.claude/skills`; most other tools read the shared `.agents/skills`. The skills are real copies, not links, so commit these folders and everyone working on the project gets the same skills. Run `reactiv skills add` again after `reactiv app upgrade` to bring them in line with the new platform version.
+Claude Code reads `.claude/skills`; most other tools read the shared `.agents/skills`. The skills are real copies, not links, so commit these folders and everyone working on the project gets the same skills. `reactiv app init` offers to add them, and `reactiv app upgrade` brings the ones in the project in line with the new platform version.
 
 ### `reactiv skills remove`
 

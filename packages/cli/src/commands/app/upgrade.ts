@@ -11,6 +11,7 @@ import {APP_DIR, assertDependenciesInSync, assertNpmrcFilesIgnored, assertWorksp
 import {npmEnv, runTee} from '../../lib/npm'
 import {loadProjectIdentity, PROJECT_CONFIG, type ProjectIdentity} from '../../lib/project'
 import {defaultBundleIdentifier} from '../../lib/scaffold'
+import {addReactivSkills, describeFolder, findInstalledSkills, shipsSkills, skippedLine} from '../../lib/skills'
 import {
   compareVersions,
   findDelegationSteps,
@@ -35,6 +36,11 @@ export class AppUpgrade extends Command {
 
   static override flags = {
     to: Flags.string({description: 'exact @reactivapp/mobile version to move to (required to move to an older version)'}),
+    skills: Flags.boolean({
+      allowNo: true,
+      default: true,
+      description: 'update the Reactiv agent skills already in the project to the ones the new platform version ships (--no-skills: leave them as they are)',
+    }),
   }
 
   async run(): Promise<void> {
@@ -188,6 +194,8 @@ export class AppUpgrade extends Command {
       fs.rmSync(workDir, {recursive: true, force: true})
     }
 
+    const skillLines = flags.skills ? await this.updateSkills(projectRoot) : []
+
     this.log(`Native step (the CLI does not run it): ${POD_STEP}`)
 
     try {
@@ -204,7 +212,7 @@ export class AppUpgrade extends Command {
     }
 
     const versions = `@reactivapp/mobile ${previous} → ${trio['@reactivapp/mobile']} (react ${trio.react}, react-native ${trio['react-native']})`
-    const summary = [versions, `roll back with: ${rollback}`]
+    const summary = [versions, ...skillLines, `roll back with: ${rollback}`]
     if (failures.length > 0) {
       this.error(
         [
@@ -220,5 +228,26 @@ export class AppUpgrade extends Command {
       body: summary,
       nextSteps: ['reactiv app run ios'],
     })
+  }
+
+  /**
+   * Brings the Reactiv skills already in the project in line with the newly
+   * installed platform package; when there are none, points to
+   * `reactiv skills add` if the package ships some. Asks nothing and never
+   * fails the upgrade. Returns the summary lines.
+   */
+  private async updateSkills(projectRoot: string): Promise<string[]> {
+    try {
+      if ((await findInstalledSkills(projectRoot)).size === 0) {
+        if (shipsSkills(projectRoot)) this.log('Add agent skills: reactiv skills add')
+        return []
+      }
+      const result = await addReactivSkills(projectRoot)
+      for (const skip of result.skipped) this.warn(skippedLine(skip))
+      return result.folders.map(folder => `agent skills ${describeFolder(folder)}`)
+    } catch (error) {
+      this.warn(`the agent skills were not updated (${error instanceof Error ? error.message : String(error)}) — run reactiv skills add once that is fixed`)
+      return []
+    }
   }
 }

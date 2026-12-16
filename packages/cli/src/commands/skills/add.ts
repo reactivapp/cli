@@ -4,9 +4,18 @@ import * as path from 'node:path'
 
 import {createTerminalPrompter} from '../../lib/auth/prompt'
 import {PROJECT_CONFIG} from '../../lib/project'
-import {addReactivSkills, askForAgents, detectedOrDefaultAgents, findInstalledSkills, findShippedSkills, SkillsError, toolChoices, validateAgents} from '../../lib/skills'
-
-const plural = (count: number, word: string): string => `${count} ${word}${count === 1 ? '' : 's'}`
+import {
+  addReactivSkills,
+  askForAgents,
+  describeFolder,
+  detectedOrDefaultAgents,
+  findInstalledSkills,
+  findShippedSkills,
+  skippedLine,
+  SkillsError,
+  toolChoices,
+  validateAgents,
+} from '../../lib/skills'
 
 export class SkillsAdd extends Command {
   static override description =
@@ -60,19 +69,14 @@ export class SkillsAdd extends Command {
     if (result.skipped.length > 0) {
       renderWarning({
         headline: 'Some AI tools were skipped',
-        body: result.skipped.map(skip => `${skip.agent}: the project has no ${skip.dir.split('/')[0]} folder — create it, then run reactiv skills add --agent ${skip.agent}`),
+        body: result.skipped.map(skippedLine),
       })
     }
     const dirs = result.folders.map(folder => folder.dir)
     renderSuccess({
       headline: 'Reactiv skills are up to date',
-      body: result.folders.map(
-        folder => `${folder.dir}: ${plural(folder.total, 'skill')} (${folder.added.length} added, ${folder.updated.length} updated, ${folder.removed.length} removed)`,
-      ),
-      nextSteps: [
-        `Commit ${dirs.join(' and ')} so everyone working on the project gets the same skills`,
-        ['After', {command: 'reactiv app upgrade'}, 'run', {command: 'reactiv skills add'}, 'again to update them'],
-      ],
+      body: result.folders.map(describeFolder),
+      nextSteps: [`Commit ${dirs.join(' and ')} so everyone working on the project gets the same skills; reactiv app upgrade keeps them up to date`],
     })
   }
 }
