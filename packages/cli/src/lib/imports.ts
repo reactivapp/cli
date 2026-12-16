@@ -22,7 +22,7 @@ export interface SourceImports {
   uncheckable: UncheckableLoad[]
 }
 
-const scriptKindFor = (fileName: string): ts.ScriptKind => {
+export const scriptKindFor = (fileName: string): ts.ScriptKind => {
   if (fileName.endsWith('.tsx')) return ts.ScriptKind.TSX
   if (fileName.endsWith('.ts') || fileName.endsWith('.mts') || fileName.endsWith('.cts')) return ts.ScriptKind.TS
   if (fileName.endsWith('.jsx')) return ts.ScriptKind.JSX
@@ -110,7 +110,7 @@ const platformAliasOf = (specifier: string, platformSupplied: ReadonlySet<string
 
 const isNodeBuiltin = (specifier: string): boolean => BUILTINS.has(specifier) || BUILTINS.has(packageRoot(specifier))
 
-const listSourceFiles = (dir: string): string[] =>
+export const listSourceFiles = (dir: string): string[] =>
   fs
     .readdirSync(dir, {withFileTypes: true})
     .filter(entry => !entry.name.startsWith('.') && entry.name !== 'node_modules')

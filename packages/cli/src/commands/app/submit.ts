@@ -23,6 +23,7 @@ import {capture, captureAll, isRegistryAuthError, NPM_LOGLEVEL, npmEnv, runTee} 
 import {sanitizeForOutput} from '../../lib/auth/errors.js'
 import {loadProjectIdentity, type ProjectIdentity} from '../../lib/project.js'
 import {findSecretsInDirectory, formatSecretFindings} from '../../lib/secret-scan.js'
+import {checkStorefrontQueries} from '../../lib/storefront-queries.js'
 import {
   assertLibraryManifest,
   assertReExportTargetsPacked,
@@ -120,15 +121,17 @@ export class AppSubmit extends Command {
     }
     let declaredPackages: DeclaredPackages
     let importWarnings: string[]
+    let storefrontWarnings: string[]
     try {
       validateEntryPointSource(fs.readFileSync(entryFile, 'utf8'), path.basename(entryFile))
       declaredPackages = readDeclaredPackages(layout)
       importWarnings = assertImportsDeclared(projectRoot, declaredPackages)
       assertNpmrcFilesIgnored(projectRoot)
+      storefrontWarnings = await checkStorefrontQueries(projectRoot)
     } catch (error) {
       this.error(error instanceof Error ? error.message : String(error))
     }
-    for (const warning of importWarnings) this.warn(warning)
+    for (const warning of [...importWarnings, ...storefrontWarnings]) this.warn(warning)
 
     const ctx = createAuthContext(this)
     let auth: RegistryAuth

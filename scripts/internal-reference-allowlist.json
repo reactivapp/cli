@@ -145,6 +145,22 @@
       "reason": "named in scripts/pack-allowlist.json, which lists what the compiled-in third-party code and its licence notices contain"
     },
     {
+      "host": "shopify.dev",
+      "reason": "Shopify's public Storefront API schema endpoint that reactiv app submit validates Storefront queries against; named in the source, its tests and the documentation"
+    },
+    {
+      "host": "en.wikipedia.org",
+      "reason": "named in scripts/pack-allowlist.json, which lists what the compiled-in third-party code and its licence notices contain"
+    },
+    {
+      "host": "commonmark.org",
+      "reason": "named in scripts/pack-allowlist.json, which lists what the compiled-in third-party code and its licence notices contain"
+    },
+    {
+      "host": "yarnpkg.com",
+      "reason": "named in scripts/pack-allowlist.json, which lists what the compiled-in third-party code and its licence notices contain"
+    },
+    {
       "host": "s3.amazonaws.com",
       "reason": "the host inside the @oclif/core template literal exempted in scripts/pack-allowlist.json; the AWS marker rule still fails on any line not listed in allowedMarkerLines"
     }

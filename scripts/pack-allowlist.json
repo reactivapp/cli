@@ -126,6 +126,22 @@
     {
       "host": "vision-media.ca",
       "reason": "third-party licence text in @reactivapp/cli dist/THIRD_PARTY_NOTICES.txt (generated from the bundled packages; never contacted): debug's author e-mail address"
+    },
+    {
+      "host": "shopify.dev",
+      "reason": "reactiv app submit fetches the Storefront API schema of the project's apiVersion from Shopify's public schema endpoint (STOREFRONT_SCHEMA_URL), the source Shopify's own code generation tooling reads; only when src/ has Storefront queries"
+    },
+    {
+      "host": "en.wikipedia.org",
+      "reason": "graphql-js's description of the built-in Float scalar links the IEEE 754 article (compiled into dist/index.js); never contacted"
+    },
+    {
+      "host": "commonmark.org",
+      "reason": "graphql-js's description of the built-in @deprecated directive links the CommonMark spec (compiled into dist/index.js); never contacted"
+    },
+    {
+      "host": "yarnpkg.com",
+      "reason": "graphql-js's warning about two copies of graphql in one process links Yarn's selective resolutions docs (compiled into dist/index.js); only printed, never contacted"
     }
   ],
   "allowedLiterals": [

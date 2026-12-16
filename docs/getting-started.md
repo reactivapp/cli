@@ -99,7 +99,7 @@ Reactiv's review additionally expects published packages from the public npm reg
 
 ## 6. Submit for review
 
-First, a dry run. It performs every check and packs your library without publishing it (it still contacts Reactiv's token service and your submissions registry):
+First, a dry run. It performs every check and packs your library without publishing it (it still contacts Reactiv's token service and your submissions registry, and shopify.dev when your code sends Storefront API queries):
 
 ```bash
 reactiv app submit --dry-run
