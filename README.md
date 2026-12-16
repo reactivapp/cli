@@ -50,6 +50,7 @@ The [getting started guide](docs/getting-started.md) walks through each step, in
 | `reactiv login` | Signs in with your Reactiv API key and accepts the Reactiv Plus terms on first use |
 | `reactiv logout` | Deletes the stored key and token cache and removes the registry token from the project |
 | `reactiv whoami` | Shows the merchant, key and token state this machine is signed in as |
+| `reactiv self-update` | Updates the CLI to the latest version with the package manager that installed it |
 | `reactiv app init` | Scaffolds a new project from the current app template |
 | `reactiv app run ios` | Builds and runs the app on the iOS simulator with Metro in the background |
 | `reactiv app upgrade` | Moves the project to another platform version, reinstalls and runs the typecheck |
