@@ -38,7 +38,7 @@ reactiv app submit           # publishes a draft and prints a receipt
 | `reactiv app upgrade` | Moves the project to another platform version, reinstalls and runs the typecheck |
 | `reactiv app submit` | Validates and packs your library, then publishes it as a draft for review |
 | `reactiv skills add` | Copies the AI agent skills the installed platform package ships into the folders your AI tools read, or updates them |
-| `reactiv skills remove` | Removes every skill whose name starts with `reactiv-` (a reserved prefix) from the project and leaves all other skills alone |
+| `reactiv skills remove` | Removes the skills `reactiv skills add` installed and nobody has changed since, and leaves everything else alone |
 
 Every command accepts `--help`.
 

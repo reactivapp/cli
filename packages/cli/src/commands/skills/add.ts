@@ -4,7 +4,7 @@ import * as path from 'node:path'
 
 import {createTerminalPrompter} from '../../lib/auth/prompt'
 import {PROJECT_CONFIG} from '../../lib/project'
-import {addReactivSkills, askForAgents, describeOutside, detectedOrDefaultAgents, findInstalledSkills, findShippedSkills, SkillsError, toolChoices, validateAgents} from '../../lib/skills'
+import {addReactivSkills, askForAgents, describeKept, describeOutside, detectedOrDefaultAgents, findShippedSkills, hasInstalledSkills, SkillsError, toolChoices, validateAgents} from '../../lib/skills'
 
 const plural = (count: number, word: string): string => `${count} ${word}${count === 1 ? '' : 's'}`
 
@@ -38,7 +38,7 @@ export class SkillsAdd extends Command {
     try {
       findShippedSkills(projectRoot)
       let agents = flags.agent ? await validateAgents(flags.agent) : []
-      const firstRun = (await findInstalledSkills(projectRoot)).inside.size === 0
+      const firstRun = !(await hasInstalledSkills(projectRoot))
       if (firstRun && agents.length === 0) {
         if (flags.yes) agents = await detectedOrDefaultAgents(projectRoot)
         else {
@@ -58,11 +58,14 @@ export class SkillsAdd extends Command {
     }
 
     if (result.outside.length > 0) renderWarning({headline: 'Skipped tool folders outside the project', body: result.outside.map(describeOutside)})
+    const kept = result.folders.flatMap(folder => folder.kept.map(skill => describeKept(folder.dir, skill, 'add')))
+    if (kept.length > 0) renderWarning({headline: 'Left some reactiv-* folders as they are', body: kept})
     const dirs = result.folders.map(folder => folder.dir)
     renderSuccess({
       headline: 'Reactiv skills are up to date',
       body: result.folders.map(
-        folder => `${folder.dir}: ${plural(folder.total, 'skill')} (${folder.added.length} added, ${folder.updated.length} updated, ${folder.removed.length} removed)`,
+        folder =>
+          `${folder.dir}: ${plural(folder.total, 'skill')} (${folder.added.length} added, ${folder.updated.length} updated, ${folder.removed.length} removed${folder.kept.length > 0 ? `, ${folder.kept.length} left as ${folder.kept.length === 1 ? 'it is' : 'they are'}` : ''})`,
       ),
       nextSteps: [
         `Commit ${dirs.join(' and ')} so everyone working on the project gets the same skills`,

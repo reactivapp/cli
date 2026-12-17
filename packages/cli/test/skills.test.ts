@@ -133,7 +133,6 @@ describe('skills add and skills remove', () => {
     mkdirSync(own)
     const ownSkill = Buffer.from('---\nname: my-deploy-notes\n---\nreactiv-components is mentioned here\n\u0000\u00ff')
     writeFileSync(join(own, 'SKILL.md'), ownSkill)
-    writeFileSync(join(project, '.claude', 'skills', 'reactiv-components', 'local-edit.md'), 'edited by hand\n')
 
     unship('reactiv-screens')
     rmSync(join(project, SOURCE, 'reactiv-components', 'old-notes.md'))
@@ -144,7 +143,7 @@ describe('skills add and skills remove', () => {
     expect(result.code).toBe(0)
     for (const dir of ['.claude/skills', '.agents/skills']) {
       expect(list(dir).filter(name => name.startsWith('reactiv-'))).toEqual(['reactiv-components', 'reactiv-navigation'])
-      expect(tree(join(project, dir, 'reactiv-components'))).toEqual(['SKILL.md', 'references', 'references/props.md'])
+      expect(tree(join(project, dir, 'reactiv-components'))).toEqual(['.reactiv-skill.json', 'SKILL.md', 'references', 'references/props.md'])
       expect(read(`${dir}/reactiv-components/references/props.md`)).toBe('props v2\n')
     }
     expect(readFileSync(join(own, 'SKILL.md')).equals(ownSkill)).toBe(true)
@@ -180,7 +179,7 @@ describe('skills add and skills remove', () => {
     const result = await skills(['add', '--agent', 'claude-code'])
     expect(result.code).toBe(0)
     expect(list('.claude/skills')).toEqual(['reactiv-components', 'reactiv-screens'])
-    expect(tree(join(project, '.claude', 'skills', 'reactiv-components'))).toEqual(['SKILL.md', 'old-notes.md', 'references', 'references/props.md'])
+    expect(tree(join(project, '.claude', 'skills', 'reactiv-components'))).toEqual(['.reactiv-skill.json', 'SKILL.md', 'old-notes.md', 'references', 'references/props.md'])
   })
 
   it('says to run npm install when the platform package is not installed', async () => {
@@ -304,15 +303,97 @@ describe('skills add and skills remove', () => {
     expect(read('.agents/skills/reactiv-notes')).toBe('my own notes\n')
   })
 
-  it('stops before writing anything when a file sits where a shipped skill folder goes', async () => {
+  it('leaves a plain file where a shipped skill folder goes as it is, and says so', async () => {
     mkdirSync(join(project, '.agents', 'skills'), {recursive: true})
     writeFileSync(join(project, '.agents', 'skills', 'reactiv-components'), 'not a folder\n')
 
     const result = await skills(['add', '--agent', 'codex'])
-    expect(result.code).not.toBe(0)
-    expect(result.errorText).toContain('.agents/skills/reactiv-components is a file where a Reactiv skill folder goes — move or rename it')
+    expect(result.code).toBe(0)
     expect(read('.agents/skills/reactiv-components')).toBe('not a folder\n')
-    expect(list('.agents/skills')).toEqual(['reactiv-components'])
+    expect(list('.agents/skills')).toEqual(['reactiv-components', 'reactiv-screens'])
+    expect(flat(result.stderr)).toContain('.agents/skills/reactiv-components was left as it is: reactiv skills add did not install it')
+  })
+
+  it('marks every skill it installs with a hash of the folder, and a second add replaces them all again', async () => {
+    expect((await skills(['add', '--agent', 'claude-code'])).code).toBe(0)
+    const marker = JSON.parse(read('.claude/skills/reactiv-components/.reactiv-skill.json'))
+    expect(marker.sha256).toMatch(/^[0-9a-f]{64}$/)
+
+    const again = await skills(['add'])
+    expect(again.code).toBe(0)
+    expect(flat(again.stdout)).toContain('.claude/skills: 2 skills (0 added, 2 updated, 0 removed)')
+    expect(again.stderr).not.toContain('left as it is')
+    expect(JSON.parse(read('.claude/skills/reactiv-components/.reactiv-skill.json')).sha256).toBe(marker.sha256)
+  })
+
+  it('leaves a reactiv-* folder it did not install exactly as it is, in add and in remove, and reports it', async () => {
+    const custom = join(project, '.agents', 'skills', 'reactiv-custom')
+    mkdirSync(custom, {recursive: true})
+    writeFileSync(join(custom, 'notes.md'), 'my notes\n')
+
+    const add = await skills(['add', '--agent', 'codex'])
+    expect(add.code).toBe(0)
+    expect(tree(custom)).toEqual(['notes.md'])
+    expect(readFileSync(join(custom, 'notes.md'), 'utf8')).toBe('my notes\n')
+    const out = flat(add.stdout)
+    expect(out).toContain('.agents/skills: 2 skills (2 added, 0 updated, 0 removed, 1 left as it is)')
+    expect(flat(add.stderr)).toContain('.agents/skills/reactiv-custom was left as it is: reactiv skills add did not install it — delete it by hand if you no longer need it')
+
+    const removal = await skills(['remove'])
+    expect(removal.code).toBe(0)
+    expect(list('.agents/skills')).toEqual(['reactiv-custom'])
+    expect(tree(custom)).toEqual(['notes.md'])
+    expect(flat(removal.stderr)).toContain('.agents/skills/reactiv-custom was left as it is')
+  })
+
+  it('a folder of its own that the CLI did not install does not count as a tool folder in use', async () => {
+    mkdirSync(join(project, '.agents', 'skills', 'reactiv-custom'), {recursive: true})
+    writeFileSync(join(project, '.agents', 'skills', 'reactiv-custom', 'notes.md'), 'my notes\n')
+    const result = await skills(['add'])
+    expect(result.code).not.toBe(0)
+    expect(result.errorText).toContain('no terminal to ask which AI tools to add the skills for')
+  })
+
+  it('keeps an installed skill that was edited locally, on add and on remove, and removes the rest', async () => {
+    expect((await skills(['add', '--agent', 'claude-code'])).code).toBe(0)
+    writeFileSync(join(project, '.claude', 'skills', 'reactiv-components', 'SKILL.md'), skillMd('reactiv-components', 'Edited by the team.'))
+    writeFileSync(join(project, SOURCE, 'reactiv-components', 'references', 'props.md'), 'props v2\n')
+
+    const add = await skills(['add'])
+    expect(add.code).toBe(0)
+    expect(read('.claude/skills/reactiv-components/SKILL.md')).toBe(skillMd('reactiv-components', 'Edited by the team.'))
+    expect(read('.claude/skills/reactiv-components/references/props.md')).toBe('props v1\n')
+    expect(flat(add.stdout)).toContain('.claude/skills: 1 skill (0 added, 1 updated, 0 removed, 1 left as it is)')
+    expect(flat(add.stderr)).toContain(
+      '.claude/skills/reactiv-components was left as it is: it changed since reactiv skills add installed it — to get the shipped version, delete the folder and run reactiv skills add again',
+    )
+
+    // An unchanged installed skill that is no longer shipped still goes; the edited one stays even when it is no longer shipped.
+    unship('reactiv-screens')
+    unship('reactiv-components')
+    ship('reactiv-navigation')
+    const update = await skills(['add'])
+    expect(update.code).toBe(0)
+    expect(list('.claude/skills')).toEqual(['reactiv-components', 'reactiv-navigation'])
+
+    const removal = await skills(['remove'])
+    expect(removal.code).toBe(0)
+    expect(list('.claude/skills')).toEqual(['reactiv-components'])
+    expect(read('.claude/skills/reactiv-components/SKILL.md')).toBe(skillMd('reactiv-components', 'Edited by the team.'))
+    expect(flat(removal.stdout)).toContain('.claude/skills: removed reactiv-navigation')
+    expect(flat(removal.stderr)).toContain('.claude/skills/reactiv-components was left as it is: it changed since reactiv skills add installed it')
+  })
+
+  it('refuses a skills folder in the platform package that is a link', async () => {
+    const elsewhere = join(workDir, 'elsewhere')
+    mkdirSync(join(elsewhere, 'reactiv-linked'), {recursive: true})
+    writeFileSync(join(elsewhere, 'reactiv-linked', 'SKILL.md'), skillMd('reactiv-linked'))
+    rmSync(join(project, SOURCE), {recursive: true, force: true})
+    symlinkSync(elsewhere, join(project, SOURCE))
+    const result = await skills(['add', '--agent', 'claude-code'])
+    expect(result.code).not.toBe(0)
+    expect(result.errorText).toContain('ships no agent skills')
+    expect(existsSync(join(project, '.claude'))).toBe(false)
   })
 
   it('install is another name for add', async () => {
