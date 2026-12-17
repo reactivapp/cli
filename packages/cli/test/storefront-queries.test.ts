@@ -138,6 +138,21 @@ describe('scanStorefrontUsage', () => {
     expect(aliased.errors).toEqual([expect.stringContaining('src/a.ts:2 — createStorefrontClient is used other than as a direct call')])
   })
 
+  it('stops on gql, the client factory or the namespace placed in an object by shorthand', () => {
+    const result = scan({
+      'src/a.ts': `${IMPORT}\nconst helpers = {gql}\nexport const q = helpers.gql\`query { shop { name } }\`\n`,
+      'src/b.ts': `${IMPORT}\nconst factories = {createStorefrontClient}\nexport const c = factories.createStorefrontClient({apiVersion: '2026-07'})\n`,
+      'src/c.ts': `import * as sf from '${STOREFRONT_LIBRARY}'\nexport const all = {sf}\n`,
+    })
+    expect(result.errors).toEqual([
+      expect.stringContaining('src/a.ts:2 — gql is used other than as a tagged template'),
+      expect.stringContaining('src/b.ts:2 — createStorefrontClient is used other than as a direct call'),
+      expect.stringContaining("src/c.ts:2 — the Storefront library's namespace is used other than as ns.name"),
+    ])
+    expect(result.queries).toEqual([])
+    expect(result.clients).toEqual([])
+  })
+
   it('stops on the library loaded at run time or its namespace passed around', () => {
     const result = scan({
       'src/a.ts': `const lib = require('${STOREFRONT_LIBRARY}')\nexport const later = () => import('${STOREFRONT_LIBRARY}')\n`,
@@ -161,6 +176,8 @@ describe('scanStorefrontUsage', () => {
         "createStorefrontClient({apiVersion: 'unstable'})",
         'createStorefrontClient({apiVersion: `2026-${"10"}`})',
         "createStorefrontClient({...{apiVersion: '2026-10'}})",
+        "createStorefrontClient({['api' + 'Version']: '2026-01', apiVersion: '2026-10'})",
+        "createStorefrontClient({[key]: 'x', apiVersion: '2026-10'})",
         'createStorefrontClient({publicAccessToken: "t"})',
         'createStorefrontClient(options)',
         'export const make = createStorefrontClient',
@@ -173,12 +190,14 @@ describe('scanStorefrontUsage', () => {
       expect.stringContaining('src/a.ts:5 — apiVersion "unstable" is not a quarterly Storefront API version'),
       expect.stringContaining('src/a.ts:6 — apiVersion is not a plain string'),
       expect.stringContaining('src/a.ts:7 — createStorefrontClient options use a spread'),
-      expect.stringContaining('src/a.ts:8 — createStorefrontClient has no apiVersion'),
-      expect.stringContaining('src/a.ts:9 — createStorefrontClient is not given an object literal'),
-      expect.stringContaining('src/a.ts:10 — createStorefrontClient is used other than as a direct call'),
+      expect.stringContaining('src/a.ts:8 — createStorefrontClient options use a computed key'),
+      expect.stringContaining('src/a.ts:9 — createStorefrontClient options use a computed key'),
+      expect.stringContaining('src/a.ts:10 — createStorefrontClient has no apiVersion'),
+      expect.stringContaining('src/a.ts:11 — createStorefrontClient is not given an object literal'),
+      expect.stringContaining('src/a.ts:12 — createStorefrontClient is used other than as a direct call'),
     ])
     expect(result.errors.every(error => error.includes("apiVersion: '2026-10'"))).toBe(true)
-    expect(result.clients).toEqual([{file: 'src/a.ts', line: 11, apiVersion: '2026-07'}])
+    expect(result.clients).toEqual([{file: 'src/a.ts', line: 13, apiVersion: '2026-07'}])
   })
 })
 

@@ -61,6 +61,9 @@ const apiVersionOf = (call: ts.CallExpression): {version?: string; problem?: str
   if (options.properties.some(property => ts.isSpreadAssignment(property))) {
     return {problem: `createStorefrontClient options use a spread, so the apiVersion cannot be read — ${VERSION_FIX}`}
   }
+  if (options.properties.some(property => property.name !== undefined && ts.isComputedPropertyName(property.name))) {
+    return {problem: `createStorefrontClient options use a computed key, so the apiVersion cannot be read — ${VERSION_FIX}`}
+  }
   const property = options.properties.find(
     p => !ts.isSpreadAssignment(p) && p.name !== undefined && (ts.isIdentifier(p.name) || ts.isStringLiteral(p.name)) && p.name.text === 'apiVersion',
   )
@@ -133,10 +136,17 @@ export const scanStorefrontUsage = (files: ReadonlyArray<{file: string; source: 
       }
     }
 
+    // In `{gql}` the name's own symbol is the property; the value it holds
+    // is the import.
+    const symbolOf = (node: ts.Identifier): ts.Symbol | undefined =>
+      node.parent !== undefined && ts.isShorthandPropertyAssignment(node.parent) && node.parent.name === node
+        ? checker.getShorthandAssignmentValueSymbol(node.parent)
+        : checker.getSymbolAtLocation(node)
+
     // `gql` and `createStorefrontClient`, named directly or as `ns.gql`.
     const referenceTo = (node: ts.Node): 'gql' | 'client' | undefined => {
       if (ts.isIdentifier(node)) {
-        const symbol = checker.getSymbolAtLocation(node)
+        const symbol = symbolOf(node)
         if (symbol === undefined) return undefined
         if (gqlSymbols.has(symbol)) return 'gql'
         if (clientSymbols.has(symbol)) return 'client'
@@ -165,7 +175,7 @@ export const scanStorefrontUsage = (files: ReadonlyArray<{file: string; source: 
         parent !== undefined &&
         ((ts.isPropertyAccessExpression(parent) && parent.expression === node) || (ts.isQualifiedName(parent) && parent.left === node))
       if (ts.isIdentifier(node) && parent !== undefined && !qualified) {
-        const symbol = checker.getSymbolAtLocation(node)
+        const symbol = symbolOf(node)
         if (symbol !== undefined && namespaceSymbols.has(symbol)) {
           fail(node, `the Storefront library's namespace is used other than as ns.name, so its queries cannot be found — ${IMPORT_FIX}`)
           return
