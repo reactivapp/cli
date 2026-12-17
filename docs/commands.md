@@ -102,7 +102,48 @@ reactiv app run ios [--skip-pods] [--simulator <name>]
 | `--skip-pods` | Skip `pod install`. |
 | `--simulator` | Simulator name to target, for example `"iPhone 16"`. Default: the booted iOS simulator when one is found; otherwise React Native's own choice. |
 
-Before building, the CLI checks that `app/package.json` declares only the platform, runs `pod install` in `app/ios`, checks that port 8081 is free, starts Metro in the background (log: `.reactiv-metro.log` in the project root) and runs `react-native run-ios` from `app/`. If the build fails, the Metro it started is stopped. This command does not refresh the registry token.
+Before building, the CLI checks that `app/package.json` declares only the platform, checks the `.env` at the project root and copies its variables into `app/.env` (see [Public environment variables](#public-environment-variables-env)), runs `pod install` in `app/ios`, checks that port 8081 is free, starts Metro in the background (log: `.reactiv-metro.log` in the project root) and runs `react-native run-ios` from `app/`. If the build fails, the Metro it started is stopped. This command does not refresh the registry token.
+
+### Public environment variables (`.env`)
+
+Your customization can read settings from a `.env` file at the project root, such as an API base URL or a feature switch. The project template git-ignores it. Every value is public: it is compiled into the app.
+
+> These values are built into the app. Anyone who has the app can read them. Do not put a secret key here; keep secrets on a server.
+
+The file holds only your variables:
+
+```
+# Lines starting with # and blank lines are allowed.
+PUBLIC_API_URL=https://api.example.com/v1
+PUBLIC_FEATURE_REVIEWS=on
+```
+
+- Each line is `NAME=value`.
+- `NAME` matches `^PUBLIC_[A-Z0-9_]+$`, is at most 64 characters long, and is set once. Any other name is an error.
+- The value is the rest of the line after the first `=`: 1 to 1,024 characters of printable ASCII, without `"`, `'`, `\`, `#`, `$` or a backtick, and without a space at the start or end. Quotes are not removed; they are refused.
+- At most 50 variables.
+
+An error names the line number and the rule that line breaks. It never prints the value.
+
+In your code, read a variable with `react-native-config`, which the platform supplies:
+
+```ts
+import Config from 'react-native-config'
+
+const apiUrl = Config.PUBLIC_API_URL
+```
+
+`reactiv app run ios` checks the file and writes its variables, sorted by name, into a block at the end of `app/.env` between the lines `# >>> reactiv public env (managed - do not edit; set PUBLIC_ variables in the .env at the project root) >>>` and `# <<< reactiv public env <<<`. Lines outside the block are kept as they are. Without a `.env`, or without variables, the block is removed. An invalid file stops the command before anything is built. Because the values are compiled into the app, saving `.env` does not refresh a running app. Metro keeps running in the background after `reactiv app run ios`, and the command will not start while it holds port 8081: stop this project's Metro first (see [`port 8081 is already in use`](troubleshooting.md#port-8081-is-already-in-use)), then run `reactiv app run ios` again. When the variables differ from the last run, the CLI prints that this run rebuilds the app.
+
+`reactiv app submit`, and its dry run, check the file again and:
+
+- stop when `src/` reads a variable that `.env` does not set, naming the variables and the files that read them; a variable that is set and never read is only noted. A read is `Config.PUBLIC_NAME`, `Config['PUBLIC_NAME']` or `const {PUBLIC_NAME} = Config` (a rename is fine) on `react-native-config`, imported as its default export or as its named export `Config` (`import {Config} from 'react-native-config'`), whatever you name it. Comments and strings are not reads. A read whose name is not written out, such as `Config[name]`, cannot be checked: the CLI notes its file and line and carries on;
+- refuse a `src/public.env` of your own, because that name is reserved;
+- write `src/public.env` into the staged copy that is packed (never into your project): one `NAME=value` line per variable, sorted by name, with no comments or blank lines. Without variables the file is not written;
+- scan that file for credentials with the rest of the submission;
+- print each name with its value, and the warning above, before publishing.
+
+The same rules are checked again when Reactiv reviews the submission, and the values are built into the app when an approved version is built.
 
 ### `reactiv app upgrade`
 
@@ -142,7 +183,7 @@ reactiv app submit --record <version>
 | `--max-size-mb` | Maximum unpacked size in MB. Default 5. |
 | `--record <version>` | Record a version that is already published as a submission, and do nothing else: no checks, no pack, no publish. Use the version and command a failed submit printed; a value that is not a draft version (`<x.y.z>-draft.<N>`) is refused before anything is sent. Cannot be combined with `--dry-run`; `--max-size-mb` has no effect with it. |
 
-The checks are listed in [Project layout](project-layout.md#what-reactiv-app-submit-checks). The local ones run first; the CLI then contacts Reactiv's token service for a registry token and the submissions registry for the next draft version, scans the staged copy for credentials, packs `src/` and a generated `package.json` into a tarball, verifies the tarball's contents, and publishes it as `@reactiv-submissions/<slug>@<x.y.z>-draft.<N>` with the dist-tag `draft`. The receipt shows the version, the review-cycle base version, the app UUID, the declared dependencies, the registry and the tarball's sha256.
+The checks are listed in [Project layout](project-layout.md#what-reactiv-app-submit-checks). The `.env` at the project root is checked and packed as `src/public.env`, as described in [Public environment variables](#public-environment-variables-env). The local checks run first; the CLI then contacts Reactiv's token service for a registry token and the submissions registry for the next draft version, scans the staged copy for credentials, packs `src/` and a generated `package.json` into a tarball, verifies the tarball's contents, and publishes it as `@reactiv-submissions/<slug>@<x.y.z>-draft.<N>` with the dist-tag `draft`. The receipt shows the version, the review-cycle base version, the app UUID, the declared dependencies, the registry and the tarball's sha256.
 
 After the publish the CLI records the version with Reactiv as a submission, sending only the version; Reactiv works out the store from your API key. The receipt then ends with two more lines: `submission <id>` and `dashboard <link>`, the submission's page in the Reactiv Dashboard. The link is printed once more on a line of its own below the receipt, so it can be opened or copied in one piece. A network error or a server error is tried three times in all, one and then two seconds apart; a refusal, including "too many submissions", is not retried. If recording still fails, the published version is kept and the CLI does not publish it again: it prints why, the version, and `reactiv app submit --record <version>` on a line of its own, and exits with an error. Run that command once the cause is fixed. Recording the same version twice is harmless, because Reactiv records each version of a store only once. When `--record` itself fails, it offers to run the same command again only if the failure can pass (Reactiv unreachable, too many submissions, or Reactiv not finding or not answering the record request); a refusal such as a revoked key needs its cause fixed first.
 
@@ -193,6 +234,7 @@ Removes the skills `reactiv skills add` installed and nobody has changed since, 
 | `~/.config/reactiv/credentials.json` | Your API key and the merchant it belongs to. Mode `0600`. Removed by `reactiv logout`. |
 | `~/.cache/reactiv/token-cache.json` | The current registry token and its expiry. Mode `0600`. |
 | `<project>/.npmrc` and `<project>/app/.npmrc` | A managed block between `# >>> reactiv` and `# <<< reactiv` markers holding the registry URLs, the token and `legacy-peer-deps=true`, so plain `npm install` works for the token's lifetime and resolves the same tree the CLI does. The CLI refuses to write it into a file git does not ignore (where git can tell), into a symlink, or into a file readable by others (it makes the file `0600` first). Your own lines outside the block are kept, except `@reactivapp` and `@reactiv-submissions` registry lines and token lines for the registry host shape, which the block replaces. |
+| `<project>/app/.env` | `reactiv app run` keeps your `PUBLIC_` variables from `<project>/.env` in a managed block between `# >>> reactiv public env` and `# <<< reactiv public env <<<` markers at the end of the file. Lines outside the block are kept. |
 | `<project>/.reactiv-metro.log` | Metro's output from `reactiv app run`. |
 | `<project>/.claude/skills/reactiv-*`, `<project>/.agents/skills/reactiv-*` and the other AI tool folders you chose | Copies of the agent skills the platform package ships, written by `reactiv skills add` and removed by `reactiv skills remove`. Each holds a `.reactiv-skill.json` marker with a hash of its files. Meant to be committed, marker included. |
 

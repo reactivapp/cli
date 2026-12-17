@@ -1,5 +1,5 @@
 import {execFileSync} from 'node:child_process'
-import {linkSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, renameSync, rmSync, symlinkSync, writeFileSync} from 'node:fs'
+import {existsSync, linkSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, renameSync, rmSync, symlinkSync, writeFileSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {dirname, join} from 'node:path'
 import {afterEach, beforeEach, describe, expect, it} from 'vitest'
@@ -637,4 +637,197 @@ describe('app submit against a mock vending API and a fixture registry', () => {
       reactivPlus: {appUuid: MERCHANT.appUuid, merchantSlug: 'acme', platformVersion: '2608.13.1'},
     })
   }, 30_000)
+
+  describe('PUBLIC_ variables', () => {
+    const WARNING = 'These values are built into the app. Anyone who has the app can read them. Do not put a secret key here; keep secrets on a server.'
+    const supplyConfig = (): void => {
+      writeInstalled(projectDir, '@reactivapp/mobile', {version: '2608.13.1', dependencies: {'react-native-config': '1.7.2'}})
+    }
+    const readConfig = (names: string[]): void => {
+      writeFileSync(
+        join(projectDir, 'src', 'customizations', 'settings.ts'),
+        `import Config from 'react-native-config'\nexport const settings = [${names.map(name => `Config.${name}`).join(', ')}]\n`,
+      )
+    }
+
+    it('packs src/public.env sorted, with no comments, and prints names, values and the warning before publishing', async () => {
+      supplyConfig()
+      readConfig(['PUBLIC_API_URL', 'PUBLIC_A_FLAG'])
+      writeFileSync(join(projectDir, '.env'), '# shop\nPUBLIC_API_URL=https://example.com/api\n\nPUBLIC_A_FLAG=on\n')
+      const result = await submit(['0.1.7'], {dryRun: false})
+      expect(result.code).toBe(0)
+      const printed = result.stdout.indexOf('PUBLIC_ variables written to src/public.env:')
+      expect(printed).toBeGreaterThan(-1)
+      // Sorted by character code: P (0x50) sorts before _ (0x5F).
+      expect(result.stdout).toContain('  PUBLIC_API_URL=https://example.com/api\n  PUBLIC_A_FLAG=on\n')
+      expect(flat(result.stdout)).toContain(WARNING)
+      expect(printed).toBeLessThan(result.stdout.indexOf('Submission published'))
+      const tarball = publishedTarball()
+      expect(execFileSync('tar', ['-tzf', tarball], {encoding: 'utf8'})).toContain('package/src/public.env\n')
+      expect(execFileSync('tar', ['-xzf', tarball, '-O', 'package/src/public.env'], {encoding: 'utf8'})).toBe(
+        'PUBLIC_API_URL=https://example.com/api\nPUBLIC_A_FLAG=on\n',
+      )
+      // The developer's working tree is never written to.
+      expect(existsSync(join(projectDir, 'src', 'public.env'))).toBe(false)
+    }, 30_000)
+
+    it('prints the same lines on a dry run', async () => {
+      supplyConfig()
+      readConfig(['PUBLIC_API_URL'])
+      writeFileSync(join(projectDir, '.env'), 'PUBLIC_API_URL=https://example.com/api\n')
+      const result = await submit(['0.1.7'])
+      expect(result.code).toBe(0)
+      expect(result.stdout).toContain('  PUBLIC_API_URL=https://example.com/api\n')
+      expect(flat(result.stdout)).toContain(WARNING)
+      expect(result.stdout).toContain('Dry run complete (publish skipped)')
+      expect(existsSync(join(projectDir, 'src', 'public.env'))).toBe(false)
+    }, 30_000)
+
+    it('packs no src/public.env and prints nothing about it without variables', async () => {
+      writeFileSync(join(projectDir, '.env'), '# nothing yet\n')
+      const result = await submit(['0.1.7'], {dryRun: false})
+      expect(result.code).toBe(0)
+      expect(result.stdout).not.toContain('PUBLIC_ variables')
+      expect(execFileSync('tar', ['-tzf', publishedTarball()], {encoding: 'utf8'})).not.toContain('public.env')
+    }, 30_000)
+
+    it('stops before any login on an invalid .env, naming the line and the rule but not the value', async () => {
+      writeFileSync(join(projectDir, '.env'), 'PUBLIC_OK=1\nPUBLIC_KEY=abc$def\n')
+      const failure = await submit(['0.1.7'])
+      expect(failure.code).not.toBe(0)
+      expect(flat(failure.stderr)).toContain('.env at the project root is not valid:')
+      expect(flat(failure.stderr)).toContain('line 2: the value of PUBLIC_KEY contains a character that is not allowed')
+      expect(failure.stderr).not.toContain('abc$def')
+      expect(mock.requests.filter(request => request.path === '/v1/tokens')).toEqual([])
+    }, 30_000)
+
+    it('refuses a src/public.env of the developer before any login', async () => {
+      writeFileSync(join(projectDir, 'src', 'public.env'), 'PUBLIC_A=1\n')
+      const failure = await submit(['0.1.7'])
+      expect(failure.code).not.toBe(0)
+      expect(flat(failure.stderr)).toContain('src/public.env is reserved')
+      expect(mock.requests.filter(request => request.path === '/v1/tokens')).toEqual([])
+    }, 30_000)
+
+    it('stops when src/ reads a name the .env does not set, with the names and the files', async () => {
+      supplyConfig()
+      readConfig(['PUBLIC_API_URL', 'PUBLIC_MISSING'])
+      writeFileSync(join(projectDir, '.env'), 'PUBLIC_API_URL=https://example.com/api\n')
+      const failure = await submit(['0.1.7'])
+      expect(failure.code).not.toBe(0)
+      expect(flat(failure.stderr)).toContain('src/ reads variables that .env at the project root does not set:')
+      expect(flat(failure.stderr)).toContain('PUBLIC_MISSING: src/customizations/settings.ts')
+      expect(flat(failure.stderr)).not.toContain('PUBLIC_API_URL:')
+      expect(mock.requests.filter(request => request.path === '/v1/tokens')).toEqual([])
+    }, 30_000)
+
+    it('re-checks the staged src/ so a read added during login never reaches the pack', async () => {
+      supplyConfig()
+      await plantDuringLogin(() => writeFileSync(join(projectDir, 'src', 'late.ts'), "import Config from 'react-native-config'\nexport const late = Config.PUBLIC_LATE\n"))
+      const failure = await submit(['0.1.7'], {dryRun: false})
+      expect(failure.code).not.toBe(0)
+      expect(flat(failure.stderr)).toContain('PUBLIC_LATE: src/late.ts')
+      expect(mock.requests.filter(request => request.path === '/v1/tokens')).not.toEqual([])
+      expect(npmCalls('publish')).toEqual([])
+    }, 30_000)
+
+    it('does not count a commented-out read or a string as a read, with no .env', async () => {
+      supplyConfig()
+      writeFileSync(
+        join(projectDir, 'src', 'customizations', 'settings.ts'),
+        "import Config from 'react-native-config'\n// const old = Config.PUBLIC_OLD\nexport const label = 'Config.PUBLIC_IN_TEXT'\nexport const config = Config\n",
+      )
+      const result = await submit(['0.1.7'])
+      expect(result.code).toBe(0)
+      expect(result.stdout).toContain('Dry run complete (publish skipped)')
+    }, 30_000)
+
+    it('stops on a read written across lines that the .env does not set', async () => {
+      supplyConfig()
+      writeFileSync(join(projectDir, 'src', 'customizations', 'settings.ts'), "import Config from 'react-native-config'\nexport const url = Config\n  .PUBLIC_API_URL\n")
+      const failure = await submit(['0.1.7'])
+      expect(failure.code).not.toBe(0)
+      expect(flat(failure.stderr)).toContain('PUBLIC_API_URL: src/customizations/settings.ts')
+    }, 30_000)
+
+    for (const statement of ["import {Config} from 'react-native-config'", "import {Config as Env} from 'react-native-config'", "import {default as Env} from 'react-native-config'"]) {
+      it(`stops on a read through ${statement} that the .env does not set`, async () => {
+        supplyConfig()
+        const local = statement.includes('Env') ? 'Env' : 'Config'
+        writeFileSync(join(projectDir, 'src', 'customizations', 'settings.ts'), `${statement}\nexport const url = ${local}.PUBLIC_API_URL\n`)
+        const failure = await submit(['0.1.7'])
+        expect(failure.code).not.toBe(0)
+        expect(flat(failure.stderr)).toContain('PUBLIC_API_URL: src/customizations/settings.ts')
+      }, 30_000)
+    }
+
+    it('counts element access and destructuring reads', async () => {
+      supplyConfig()
+      writeFileSync(
+        join(projectDir, 'src', 'customizations', 'settings.ts'),
+        "import Env from 'react-native-config'\nconst {PUBLIC_B: b} = Env\nexport const both = [Env['PUBLIC_A'], b]\n",
+      )
+      writeFileSync(join(projectDir, '.env'), 'PUBLIC_A=1\n')
+      const failure = await submit(['0.1.7'])
+      expect(failure.code).not.toBe(0)
+      expect(flat(failure.stderr)).toContain('PUBLIC_B: src/customizations/settings.ts')
+      expect(flat(failure.stderr)).not.toContain('PUBLIC_A:')
+    }, 30_000)
+
+    it('notes a read whose name is not written out, with its file and line, and still completes', async () => {
+      supplyConfig()
+      writeFileSync(
+        join(projectDir, 'src', 'customizations', 'settings.ts'),
+        "import Config from 'react-native-config'\nconst key = 'PUBLIC_A'\nexport const value = Config[key]\n",
+      )
+      const result = await submit(['0.1.7'])
+      expect(result.code).toBe(0)
+      expect(result.stdout).toContain(
+        'Note: src/customizations/settings.ts:3 reads Config with a name that is not written out, so the CLI cannot check that .env sets it.',
+      )
+      expect(result.stdout).toContain('Dry run complete (publish skipped)')
+    }, 30_000)
+
+    for (const name of ['public.env', 'Public.ENV']) {
+      it(`refuses a src/${name} that appears in the staged copy during login, and publishes nothing`, async () => {
+        writeFileSync(join(projectDir, '.env'), 'PUBLIC_UNUSED=1\n')
+        await plantDuringLogin(() => writeFileSync(join(projectDir, 'src', name), 'PUBLIC_SNEAKY=1\n'))
+        const failure = await submit(['0.1.7'], {dryRun: false})
+        expect(failure.code).not.toBe(0)
+        expect(flat(failure.stderr)).toContain(`src/${name} is reserved`)
+        expect(failure.stdout).not.toContain('PUBLIC_ variables written')
+        expect(npmCalls('publish')).toEqual([])
+      }, 30_000)
+    }
+
+    it('notes a name that is set and never read, and still completes', async () => {
+      writeFileSync(join(projectDir, '.env'), 'PUBLIC_UNUSED=1\n')
+      const result = await submit(['0.1.7'])
+      expect(result.code).toBe(0)
+      expect(result.stdout).toContain('Note: PUBLIC_UNUSED is set in .env but nothing in src/ reads Config.PUBLIC_UNUSED.')
+      expect(result.stdout).toContain('Dry run complete (publish skipped)')
+    }, 30_000)
+
+    it('passes the import check for react-native-config when the platform package supplies it', async () => {
+      supplyConfig()
+      readConfig(['PUBLIC_API_URL'])
+      writeFileSync(join(projectDir, '.env'), 'PUBLIC_API_URL=https://example.com/api\n')
+      const result = await submit(['0.1.7'])
+      expect(result.code).toBe(0)
+      expect(result.stderr).not.toContain('react-native-config')
+    }, 30_000)
+
+    for (const dryRun of [true, false]) {
+      it(`the secret scan catches a private-token value in the staged src/public.env${dryRun ? ' on a dry run' : ''}`, async () => {
+        const token = `${'gh'}p_${'a'.repeat(36)}`
+        writeFileSync(join(projectDir, '.env'), `PUBLIC_A=fine\nPUBLIC_TOKEN=${token}\n`)
+        const failure = await submit(['0.1.7'], {dryRun})
+        expect(failure.code).not.toBe(0)
+        expect(failure.stderr).toContain('possible credentials found in the submission')
+        expect(failure.stderr).toContain('src/public.env:2  GitHub token')
+        expect(`${failure.stdout}${failure.stderr}`.includes(token)).toBe(false)
+        expect(npmCalls('publish')).toEqual([])
+      }, 30_000)
+    }
+  })
 })
