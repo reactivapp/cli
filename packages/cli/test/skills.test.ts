@@ -1,5 +1,5 @@
 import {spawnSync} from 'node:child_process'
-import {existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync} from 'node:fs'
+import {cpSync, existsSync, mkdirSync, renameSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {afterEach, beforeEach, describe, expect, it} from 'vitest'
@@ -318,6 +318,7 @@ describe('skills add and skills remove', () => {
     expect((await skills(['add', '--agent', 'claude-code'])).code).toBe(0)
     const marker = JSON.parse(read('.claude/skills/reactiv-components/.reactiv-skill.json'))
     expect(marker.sha256).toMatch(/^[0-9a-f]{64}$/)
+    expect(marker.name).toBe('reactiv-components')
 
     const again = await skills(['add'])
     expect(again.code).toBe(0)
@@ -403,6 +404,46 @@ describe('skills add and skills remove', () => {
     expect(removal.code).toBe(0)
     expect(tree(folder)).toEqual(untouched)
     expect(list('.claude/skills')).toEqual(['reactiv-components'])
+  })
+
+  it('leaves a copy of an installed skill under another name alone, in add and in remove', async () => {
+    expect((await skills(['add', '--agent', 'claude-code'])).code).toBe(0)
+    const backup = join(project, '.claude', 'skills', 'reactiv-backup')
+    cpSync(join(project, '.claude', 'skills', 'reactiv-screens'), backup, {recursive: true})
+    const untouched = tree(backup)
+    writeFileSync(join(project, SOURCE, 'reactiv-components', 'references', 'props.md'), 'props v2\n')
+
+    const add = await skills(['add'])
+    expect(add.code).toBe(0)
+    expect(tree(backup)).toEqual(untouched)
+    expect(read('.claude/skills/reactiv-components/references/props.md')).toBe('props v2\n')
+    expect(flat(add.stdout)).toContain('.claude/skills: 2 skills (0 added, 2 updated, 0 removed, 1 left as it is)')
+    expect(flat(add.stderr)).toContain(
+      '.claude/skills/reactiv-backup was left as it is: it is a copy or a renamed folder of a skill reactiv skills add installed under another name — delete it by hand if you no longer need it',
+    )
+
+    const removal = await skills(['remove'])
+    expect(removal.code).toBe(0)
+    expect(list('.claude/skills')).toEqual(['reactiv-backup'])
+    expect(tree(backup)).toEqual(untouched)
+    expect(flat(removal.stdout)).toContain('.claude/skills: removed reactiv-components, reactiv-screens')
+  })
+
+  it('leaves an installed skill that was renamed to another reactiv-* name alone', async () => {
+    expect((await skills(['add', '--agent', 'claude-code'])).code).toBe(0)
+    const renamed = join(project, '.claude', 'skills', 'reactiv-screens-old')
+    renameSync(join(project, '.claude', 'skills', 'reactiv-screens'), renamed)
+    const untouched = tree(renamed)
+    unship('reactiv-screens')
+
+    const add = await skills(['add'])
+    expect(add.code).toBe(0)
+    expect(list('.claude/skills')).toEqual(['reactiv-components', 'reactiv-screens-old'])
+    expect(tree(renamed)).toEqual(untouched)
+    expect(flat(add.stderr)).toContain('.claude/skills/reactiv-screens-old was left as it is: it is a copy or a renamed folder')
+
+    expect((await skills(['remove'])).code).toBe(0)
+    expect(list('.claude/skills')).toEqual(['reactiv-screens-old'])
   })
 
   it('refuses a skills folder in the platform package that is a link', async () => {
