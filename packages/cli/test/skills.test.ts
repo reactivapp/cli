@@ -446,6 +446,25 @@ describe('skills add and skills remove', () => {
     expect(list('.claude/skills')).toEqual(['reactiv-screens-old'])
   })
 
+  it('keeps a folder whose marker is not a JSON object as changed, without crashing', async () => {
+    expect((await skills(['add', '--agent', 'claude-code'])).code).toBe(0)
+    const folder = join(project, '.claude', 'skills', 'reactiv-screens')
+    writeFileSync(join(folder, '.reactiv-skill.json'), 'null\n')
+    const untouched = tree(folder)
+
+    const add = await skills(['add'])
+    expect(add.code).toBe(0)
+    expect(tree(folder)).toEqual(untouched)
+    expect(read('.claude/skills/reactiv-screens/.reactiv-skill.json')).toBe('null\n')
+    expect(flat(add.stderr)).toContain('.claude/skills/reactiv-screens was left as it is: it changed since reactiv skills add installed it')
+
+    const removal = await skills(['remove'])
+    expect(removal.code).toBe(0)
+    expect(list('.claude/skills')).toEqual(['reactiv-screens'])
+    expect(tree(folder)).toEqual(untouched)
+    expect(flat(removal.stdout)).toContain('.claude/skills: removed reactiv-components')
+  })
+
   it('refuses a skills folder in the platform package that is a link', async () => {
     const elsewhere = join(workDir, 'elsewhere')
     mkdirSync(join(elsewhere, 'reactiv-linked'), {recursive: true})

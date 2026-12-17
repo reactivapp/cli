@@ -175,12 +175,15 @@ const skillState = (folder: string): SkillState => {
   if (!fs.lstatSync(folder).isDirectory()) return 'not-installed'
   const marker = fs.lstatSync(path.join(folder, SKILL_MARKER), {throwIfNoEntry: false})
   if (!marker?.isFile()) return 'not-installed'
-  let recorded: {name?: unknown; sha256?: unknown}
+  let parsed: unknown
   try {
-    recorded = JSON.parse(fs.readFileSync(path.join(folder, SKILL_MARKER), 'utf8')) as {name?: unknown; sha256?: unknown}
+    parsed = JSON.parse(fs.readFileSync(path.join(folder, SKILL_MARKER), 'utf8'))
   } catch {
     return 'changed'
   }
+  // A marker that is not a JSON object (for example `null`) reads like one that does not parse.
+  if (typeof parsed !== 'object' || parsed === null) return 'changed'
+  const recorded = parsed as {name?: unknown; sha256?: unknown}
   // The marker names the folder the CLI installed: a copy or a rename under another name is not the CLI's.
   if (typeof recorded.name === 'string' && recorded.name !== path.basename(folder)) return 'moved'
   if (typeof recorded.name !== 'string') return 'changed'
