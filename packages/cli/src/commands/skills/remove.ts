@@ -3,10 +3,10 @@ import * as fs from 'node:fs'
 import * as path from 'node:path'
 
 import {PROJECT_CONFIG} from '../../lib/project'
-import {describeOutside, removeReactivSkills, SkillsError} from '../../lib/skills'
+import {describeKept, describeOutside, removeReactivSkills, SkillsError} from '../../lib/skills'
 
 export class SkillsRemove extends Command {
-  static override description = 'Remove every agent skill with the reserved reactiv- prefix from the AI tool folders in the project; skills with other names are left alone'
+  static override description = 'Remove the agent skills reactiv skills add installed from the AI tool folders in the project; anything else is left alone'
 
   async run(): Promise<void> {
     const {renderInfo, renderSuccess, renderWarning} = await import('@reactivapp/cli-ui')
@@ -25,14 +25,17 @@ export class SkillsRemove extends Command {
     }
     const {folders, outside} = result
     if (outside.length > 0) renderWarning({headline: 'Skipped tool folders outside the project', body: outside.map(describeOutside)})
-    if (folders.length === 0) {
-      renderInfo({headline: 'No Reactiv skills to remove', body: ['No reactiv-* skill was found in the AI tool folders of this project']})
+    const kept = folders.flatMap(folder => folder.kept.map(skill => describeKept(folder.dir, skill, 'remove')))
+    if (kept.length > 0) renderWarning({headline: 'Left some reactiv-* folders as they are', body: kept})
+    const changed = folders.filter(folder => folder.removed.length > 0)
+    if (changed.length === 0) {
+      renderInfo({headline: 'No Reactiv skills to remove', body: ['No skill that reactiv skills add installed was found in the AI tool folders of this project']})
       return
     }
     renderSuccess({
       headline: 'Removed the Reactiv skills',
-      body: folders.map(folder => `${folder.dir}: removed ${folder.removed.join(', ')}`),
-      nextSteps: [`Commit the removal of ${folders.map(folder => folder.dir).join(' and ')}`],
+      body: changed.map(folder => `${folder.dir}: removed ${folder.removed.join(', ')}`),
+      nextSteps: [`Commit the removal of ${changed.map(folder => folder.dir).join(' and ')}`],
     })
   }
 }

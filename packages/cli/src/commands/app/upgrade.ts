@@ -11,7 +11,7 @@ import {APP_DIR, assertDependenciesInSync, assertNpmrcFilesIgnored, assertWorksp
 import {npmEnv, runTee} from '../../lib/npm'
 import {loadProjectIdentity, PROJECT_CONFIG, type ProjectIdentity} from '../../lib/project'
 import {defaultBundleIdentifier} from '../../lib/scaffold'
-import {addReactivSkills, describeFolder, describeOutside, findInstalledSkills, shipsSkills} from '../../lib/skills'
+import {addReactivSkills, describeFolder, describeKept, describeOutside, hasInstalledSkills, shipsSkills} from '../../lib/skills'
 import {
   compareVersions,
   findDelegationSteps,
@@ -39,7 +39,7 @@ export class AppUpgrade extends Command {
     skills: Flags.boolean({
       allowNo: true,
       default: true,
-      description: 'update the Reactiv agent skills already in the project to the ones the new platform version ships (--no-skills: leave them as they are)',
+      description: 'update the agent skills the CLI installed to the ones the new platform version ships, leaving other or changed reactiv-* folders alone (--no-skills: skip this step)',
     }),
   }
 
@@ -232,8 +232,8 @@ export class AppUpgrade extends Command {
   }
 
   /**
-   * Brings the Reactiv skills already in the project in line with the newly
-   * installed platform package; when there are none, points to
+   * Brings the skills the CLI installed in line with the newly installed
+   * platform package, leaving other or changed `reactiv-*` folders alone; when there are none, points to
    * `reactiv skills add` if the package ships some. Asks nothing and never
    * fails the upgrade. Returns the summary lines.
    */
@@ -241,13 +241,13 @@ export class AppUpgrade extends Command {
     // A package that ships no skills (for example an older platform version) leaves the project's skills as they are, silently.
     if (!shipsSkills(projectRoot)) return []
     try {
-      const installed = await findInstalledSkills(projectRoot)
-      if (installed.inside.size === 0 && installed.outside.length === 0) {
+      if (!(await hasInstalledSkills(projectRoot))) {
         this.log('Add agent skills: reactiv skills add')
         return []
       }
       const result = await addReactivSkills(projectRoot)
       for (const folder of result.outside) this.warn(`skipped ${describeOutside(folder)}`)
+      for (const folder of result.folders) for (const skill of folder.kept) this.warn(describeKept(folder.dir, skill, 'add'))
       return result.folders.map(folder => `agent skills ${describeFolder(folder)}`)
     } catch (error) {
       this.warn(`the agent skills were not updated (${error instanceof Error ? error.message : String(error)}) — run reactiv skills add once that is fixed`)

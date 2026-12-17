@@ -101,7 +101,7 @@ describe('the agent skills step in app init and app upgrade', () => {
       ship(skillSet('v1', {'reactiv-components': 'reactiv-components', 'reactiv-screens': 'reactiv-screens'}))
       const result = await init(['--agent', 'claude-code'])
       expect(result.code).toBe(0)
-      expect(git(['ls-files', '.claude'])).toBe('.claude/skills/reactiv-components/SKILL.md\n.claude/skills/reactiv-screens/SKILL.md')
+      expect(git(['ls-files', '.claude'])).toBe(['.claude/skills/reactiv-components/.reactiv-skill.json', '.claude/skills/reactiv-components/SKILL.md', '.claude/skills/reactiv-screens/.reactiv-skill.json', '.claude/skills/reactiv-screens/SKILL.md'].join('\n'))
       expect(git(['status', '--porcelain'])).toBe('')
       expect(git(['rev-list', '--count', 'HEAD'])).toBe('1')
       expect(existsSync(join(project, '.agents'))).toBe(false)
@@ -116,7 +116,7 @@ describe('the agent skills step in app init and app upgrade', () => {
       expect(result.code).toBe(0)
       expect(list('.agents/skills')).toEqual(['reactiv-components'])
       expect(existsSync(join(project, '.claude'))).toBe(false)
-      expect(git(['ls-files', '.agents'])).toBe('.agents/skills/reactiv-components/SKILL.md')
+      expect(git(['ls-files', '.agents'])).toBe('.agents/skills/reactiv-components/.reactiv-skill.json\n.agents/skills/reactiv-components/SKILL.md')
     }, 60_000)
 
     it('refuses an unknown --agent, and --agent with --no-skills, before anything is created', async () => {
@@ -164,7 +164,7 @@ describe('the agent skills step in app init and app upgrade', () => {
       expect(out).toContain('Add Reactiv agent skills for your AI coding tool? (Y/n)')
       expect(out).toContain('Which AI tools should get the Reactiv skills?')
       expect(out).toMatch(/1\. \[x\] Claude Code\s+\.claude\/skills\s+\(detected\)/)
-      expect(git(['ls-files', '.claude'])).toBe('.claude/skills/reactiv-components/SKILL.md')
+      expect(git(['ls-files', '.claude'])).toBe('.claude/skills/reactiv-components/.reactiv-skill.json\n.claude/skills/reactiv-components/SKILL.md')
     }, 60_000)
 
     it.skipIf(!hasScript)('on a terminal, n skips the skills and prints the hint', async () => {
@@ -223,6 +223,33 @@ describe('the agent skills step in app init and app upgrade', () => {
       expect(out).toContain('agent skills .claude/skills: 2 skills (1 added, 1 updated, 1 removed)')
       expect(out).toContain('agent skills .agents/skills: 2 skills (1 added, 1 updated, 1 removed)')
       expect(out.indexOf('agent skills .claude/skills')).toBeGreaterThan(out.indexOf('Running the project typecheck'))
+    }, 120_000)
+
+    it('leaves a developer’s own reactiv-* folder and a hand-edited installed skill as they are, and names both', async () => {
+      ship(skillSet('v1', {'reactiv-components': 'reactiv-components', 'reactiv-screens': 'reactiv-screens'}))
+      await scaffoldWith(['--agent', 'claude-code', '--agent', 'universal'])
+      const custom = join(project, '.agents', 'skills', 'reactiv-custom')
+      mkdirSync(custom)
+      writeFileSync(join(custom, 'notes.md'), 'my own notes\n')
+      const edited = join(project, '.claude', 'skills', 'reactiv-screens', 'SKILL.md')
+      writeFileSync(edited, 'edited by hand\n')
+      ship(skillSet('v2', {'reactiv-components': 'reactiv-components', 'reactiv-screens': 'reactiv-screens'}, 'Version two.'))
+
+      const result = await upgrade()
+      expect(result.code).toBe(0)
+      expect(readFileSync(join(custom, 'notes.md'), 'utf8')).toBe('my own notes\n')
+      expect(readdirSync(custom)).toEqual(['notes.md'])
+      expect(readFileSync(edited, 'utf8')).toBe('edited by hand\n')
+      for (const dir of ['.claude/skills', '.agents/skills']) {
+        expect(readFileSync(join(project, dir, 'reactiv-components', 'SKILL.md'), 'utf8')).toContain('Version two.')
+      }
+      expect(readFileSync(join(project, '.agents', 'skills', 'reactiv-screens', 'SKILL.md'), 'utf8')).toContain('Version two.')
+      const warnings = flat(result.stderr)
+      expect(warnings).toContain('.agents/skills/reactiv-custom was left as it is: reactiv skills add did not install it')
+      expect(warnings).toContain('.claude/skills/reactiv-screens was left as it is: it changed since reactiv skills add installed it')
+      const out = flat(result.stdout)
+      expect(out).toContain('agent skills .agents/skills: 2 skills (0 added, 2 updated, 0 removed, 1 left as it is)')
+      expect(out).toContain('agent skills .claude/skills: 1 skill (0 added, 1 updated, 0 removed, 1 left as it is)')
     }, 120_000)
 
     it('--no-skills leaves the skills as they are', async () => {

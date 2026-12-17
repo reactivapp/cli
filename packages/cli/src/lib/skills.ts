@@ -1,10 +1,12 @@
 // Agent skills for a Reactiv Plus project: copies the skills the installed
 // platform package ships into the folders the developer's AI tools read.
 // The tool table, detection and the copy itself come from the `skills`
-// library (compiled into dist/skills.mjs and loaded on demand). The CLI keeps
-// no state of its own: which tools are in use is read from where Reactiv
-// skills already are.
+// library (compiled into dist/skills.mjs and loaded on demand). Every skill
+// folder the CLI installs gets a marker file with a hash of its contents, so
+// the CLI only ever replaces or removes folders it installed and nobody has
+// changed since. Which tools are in use is read from where those folders are.
 
+import {createHash} from 'node:crypto'
 import * as fs from 'node:fs'
 import * as os from 'node:os'
 import * as path from 'node:path'
@@ -15,6 +17,8 @@ import type {Prompter} from './auth/prompt'
 export const PLATFORM_PACKAGE_DIR = path.join('node_modules', '@reactivapp', 'mobile')
 export const SKILLS_SOURCE_DIR = path.join(PLATFORM_PACKAGE_DIR, 'skills')
 export const REACTIV_SKILL = /^reactiv-[a-z0-9]+(-[a-z0-9]+)*$/
+/** Written into every skill folder the CLI installs. */
+export const SKILL_MARKER = '.reactiv-skill.json'
 
 // Shown in the first-run question after the detected tools.
 const COMMON_AGENTS = ['claude-code', 'codex', 'cursor', 'github-copilot', 'gemini-cli']
@@ -33,11 +37,30 @@ export class SkillsError extends Error {}
 export interface FolderReport {
   /** Skills folder, relative to the project root. */
   dir: string
-  /** Reactiv skills in the folder afterwards. */
+  /** Skills the CLI installed that are in the folder afterwards. */
   total: number
   added: string[]
   updated: string[]
   removed: string[]
+  /** `reactiv-*` entries left exactly as they were. */
+  kept: KeptSkill[]
+}
+
+/** Why a `reactiv-*` entry was left alone: the CLI did not install it, or it changed since it was installed. */
+export type KeptReason = 'not-installed' | 'changed'
+
+export interface KeptSkill {
+  name: string
+  reason: KeptReason
+  /** Whether the installed platform package ships a skill with this name. */
+  shipped: boolean
+}
+
+type SkillState = 'unchanged' | KeptReason
+
+interface SkillEntry {
+  name: string
+  state: SkillState
 }
 
 export interface AddResult {
@@ -75,7 +98,8 @@ export const findShippedSkills = (projectRoot: string): {dir: string; names: str
   }
   const dir = path.join(projectRoot, SKILLS_SOURCE_DIR)
   const names: string[] = []
-  const entries = fs.statSync(dir, {throwIfNoEntry: false})?.isDirectory() ? fs.readdirSync(dir, {withFileTypes: true}) : []
+  // lstat: a skills folder that is itself a link is refused, like links inside it.
+  const entries = fs.lstatSync(dir, {throwIfNoEntry: false})?.isDirectory() ? fs.readdirSync(dir, {withFileTypes: true}) : []
   for (const entry of entries) {
     const usable =
       entry.isDirectory() && REACTIV_SKILL.test(entry.name) && fs.lstatSync(path.join(dir, entry.name, 'SKILL.md'), {throwIfNoEntry: false})?.isFile()
@@ -97,7 +121,7 @@ export const shipsSkills = (projectRoot: string): boolean => {
 
 /** One line per folder: how many skills it holds and what changed. */
 export const describeFolder = (folder: FolderReport): string =>
-  `${folder.dir}: ${folder.total} skill${folder.total === 1 ? '' : 's'} (${folder.added.length} added, ${folder.updated.length} updated, ${folder.removed.length} removed)`
+  `${folder.dir}: ${folder.total} skill${folder.total === 1 ? '' : 's'} (${folder.added.length} added, ${folder.updated.length} updated, ${folder.removed.length} removed${folder.kept.length > 0 ? `, ${folder.kept.length} left as ${folder.kept.length === 1 ? 'it is' : 'they are'}` : ''})`
 
 const noShippedSkills = (): SkillsError =>
   new SkillsError(
@@ -121,11 +145,67 @@ const skillsFolders = async (): Promise<Map<string, AgentInfo[]>> => {
   return folders
 }
 
-// Skills are folders (or links to them); a plain file with a skill-like name is not one and is left alone.
-const reactivSkillsIn = (dir: string): string[] => {
-  const entries = fs.statSync(dir, {throwIfNoEntry: false})?.isDirectory() ? fs.readdirSync(dir, {withFileTypes: true}) : []
-  return sorted(entries.filter(entry => (entry.isDirectory() || entry.isSymbolicLink()) && REACTIV_SKILL.test(entry.name)).map(entry => entry.name))
+/**
+ * SHA-256 over a skill folder: every regular file but the marker, by sorted
+ * relative path, each path and its bytes prefixed with their lengths.
+ * Anything that is neither a folder nor a regular file (a link) gives no hash.
+ */
+const hashSkillFolder = (folder: string): string | undefined => {
+  const files: string[] = []
+  const walk = (relative: string): boolean => {
+    for (const entry of fs.readdirSync(path.join(folder, relative), {withFileTypes: true})) {
+      const file = relative ? `${relative}/${entry.name}` : entry.name
+      if (file === SKILL_MARKER) continue
+      if (entry.isDirectory()) {
+        if (!walk(file)) return false
+      } else if (entry.isFile()) files.push(file)
+      else return false
+    }
+    return true
+  }
+  if (!walk('')) return undefined
+  const hash = createHash('sha256')
+  for (const file of files.sort()) {
+    const name = Buffer.from(file, 'utf8')
+    const content = fs.readFileSync(path.join(folder, file))
+    hash.update(`${name.length}\n`).update(name).update(`${content.length}\n`).update(content)
+  }
+  return hash.digest('hex')
 }
+
+const writeMarker = (folder: string): void => {
+  const sha256 = hashSkillFolder(folder)
+  if (!sha256) throw new SkillsError(`${folder} holds a link after the install — run reactiv skills add again`)
+  const note = 'Written by reactiv skills add. While the folder is unchanged, the CLI replaces it with the shipped version and removes it when that is no longer shipped.'
+  fs.writeFileSync(path.join(folder, SKILL_MARKER), `${JSON.stringify({sha256, note}, null, 2)}\n`)
+}
+
+/** Unchanged: a real folder with a SKILL.md and a marker whose hash still matches. Anything else is not the CLI's to touch. */
+const skillState = (folder: string): SkillState => {
+  if (!fs.lstatSync(folder).isDirectory()) return 'not-installed'
+  const marker = fs.lstatSync(path.join(folder, SKILL_MARKER), {throwIfNoEntry: false})
+  if (!marker?.isFile()) return 'not-installed'
+  let recorded: unknown
+  try {
+    recorded = (JSON.parse(fs.readFileSync(path.join(folder, SKILL_MARKER), 'utf8')) as {sha256?: unknown}).sha256
+  } catch {
+    return 'changed'
+  }
+  const hasSkillMd = fs.lstatSync(path.join(folder, 'SKILL.md'), {throwIfNoEntry: false})?.isFile()
+  return hasSkillMd && recorded === hashSkillFolder(folder) ? 'unchanged' : 'changed'
+}
+
+// Every reactiv-* entry in a tool folder, with its state. A plain file is not a skill and is left out.
+const reactivEntriesIn = (dir: string): SkillEntry[] => {
+  const entries = fs.statSync(dir, {throwIfNoEntry: false})?.isDirectory() ? fs.readdirSync(dir, {withFileTypes: true}) : []
+  return entries
+    .filter(entry => (entry.isDirectory() || entry.isSymbolicLink()) && REACTIV_SKILL.test(entry.name))
+    .map(entry => ({name: entry.name, state: skillState(path.join(dir, entry.name))}))
+    .sort((a, b) => a.name.localeCompare(b.name))
+}
+
+/** Folders the CLI installed (changed or not) mark a tool folder as in use. */
+const installedByCli = (entries: SkillEntry[]): boolean => entries.some(entry => entry.state !== 'not-installed')
 
 /**
  * Where a tool folder really is, following links in it and in its parents.
@@ -148,19 +228,28 @@ const outsideProject = (projectRoot: string, dir: string): OutsideFolder | undef
   return realPath.startsWith(root + path.sep) ? undefined : {dir, realPath}
 }
 
-/** Tool folders that already hold Reactiv skills, with the skills in each, and those of them that lead outside the project. */
-export const findInstalledSkills = async (projectRoot: string): Promise<{inside: Map<string, string[]>; outside: OutsideFolder[]}> => {
-  const inside = new Map<string, string[]>()
+/** Tool folders that hold `reactiv-*` entries, with the entries in each, and those of them that lead outside the project. */
+const findReactivEntries = async (projectRoot: string): Promise<{inside: Map<string, SkillEntry[]>; outside: OutsideFolder[]}> => {
+  const inside = new Map<string, SkillEntry[]>()
   const outside: OutsideFolder[] = []
   for (const dir of (await skillsFolders()).keys()) {
-    const names = reactivSkillsIn(path.join(projectRoot, dir))
-    if (names.length === 0) continue
+    const folder = path.join(projectRoot, dir)
+    if (!fs.statSync(folder, {throwIfNoEntry: false})?.isDirectory() || !fs.readdirSync(folder).some(name => REACTIV_SKILL.test(name))) continue
     const away = outsideProject(projectRoot, dir)
-    if (away) outside.push(away)
-    else inside.set(dir, names)
+    if (away) {
+      outside.push(away)
+      continue
+    }
+    const names = reactivEntriesIn(folder)
+    if (names.length === 0) continue
+    inside.set(dir, names)
   }
   return {inside, outside}
 }
+
+/** Whether any tool folder in the project holds a skill the CLI installed. */
+export const hasInstalledSkills = async (projectRoot: string): Promise<boolean> =>
+  [...(await findReactivEntries(projectRoot)).inside.values()].some(installedByCli)
 
 // Deletes the named skill folders (or links) in one tool folder. Only reactiv-* names reach this.
 const deleteSkills = (projectRoot: string, dir: string, names: string[]): void => {
@@ -205,19 +294,19 @@ export const toolChoices = async (projectRoot: string): Promise<ToolChoice[]> =>
 }
 
 /**
- * Adds or updates the Reactiv skills. Every tool folder that already holds
- * Reactiv skills is updated; `agents` adds tools. Per folder, a shipped skill
- * that is missing is added, one that is present is replaced as a whole, and
- * a `reactiv-*` skill that is no longer shipped is removed. `reactiv-` is a
- * reserved prefix; skills whose name does not start with it are never read,
- * changed or removed.
+ * Adds or updates the Reactiv skills. Every tool folder that holds a skill
+ * the CLI installed is updated; `agents` adds tools. Per folder, a shipped
+ * skill that is missing is added, and one the CLI installed and nobody has
+ * changed is replaced as a whole; one the CLI installed that is no longer
+ * shipped is removed. Any other `reactiv-*` entry is left exactly as it is and
+ * reported, and skills with other names are never read.
  */
 export const addReactivSkills = async (projectRoot: string, agents: string[] = []): Promise<AddResult> => {
   const shipped = findShippedSkills(projectRoot)
   const {installSkills, resolveSource} = await library()
   const folders = await skillsFolders()
-  const {inside: before, outside} = await findInstalledSkills(projectRoot)
-  const targets = new Set(before.keys())
+  const {inside: found, outside} = await findReactivEntries(projectRoot)
+  const targets = new Set([...found].filter(([, entries]) => installedByCli(entries)).map(([dir]) => dir))
   for (const id of await validateAgents(agents)) {
     const dir = [...folders].find(([, list]) => list.some(agent => agent.id === id))?.[0] ?? id
     const away = outsideProject(projectRoot, dir)
@@ -238,35 +327,39 @@ export const addReactivSkills = async (projectRoot: string, agents: string[] = [
     const names = sorted(source.skills.filter(skill => skill.path === skill.name && shipped.names.includes(skill.name)).map(skill => skill.name))
     if (names.length === 0) throw noShippedSkills()
 
-    // A file where a shipped skill's folder belongs is not ours to replace: stop before anything is written.
-    const blocked = [...targets].flatMap(dir =>
-      names.map(name => path.join(dir, name)).filter(entry => {
-        const stats = fs.lstatSync(path.join(projectRoot, entry), {throwIfNoEntry: false})
-        return stats !== undefined && !stats.isDirectory() && !stats.isSymbolicLink()
-      }),
-    )
-    if (blocked.length > 0) {
-      throw new SkillsError(`${blocked.join(', ')} ${blocked.length === 1 ? 'is a file' : 'are files'} where a Reactiv skill folder goes — move or rename ${blocked.length === 1 ? 'it' : 'them'}, then run reactiv skills add again`)
-    }
-    for (const [dir, had] of before) deleteSkills(projectRoot, dir, had.filter(name => !names.includes(name)))
-    const agentIds = [...targets].map(dir => agentForFolder(dir, folders.get(dir) ?? []))
-    const result = await installSkills(source, {cwd: projectRoot, config: CONFIG, ...CONFIG, agents: agentIds, skills: names})
-    if (result.failed.length > 0) {
-      throw new SkillsError(`could not write ${result.failed.map(failure => `${failure.skill} for ${failure.agent} (${failure.message})`).join(', ')}`)
-    }
-
     const reports: FolderReport[] = []
     for (const dir of sorted(targets)) {
-      const now = reactivSkillsIn(path.join(projectRoot, dir))
-      // The folder must hold exactly the shipped skills now; anything else means the library did not do what was asked.
-      if (now.join() !== names.join()) throw new SkillsError(`${dir} does not hold the shipped skills after the update (found: ${now.join(', ') || 'none'}) — run reactiv skills add again`)
-      const had = before.get(dir) ?? []
+      const before = new Map(reactivEntriesIn(path.join(projectRoot, dir)).map(entry => [entry.name, entry.state]))
+      // A plain file with a shipped skill's name is not ours to replace either.
+      const plainFiles = names.filter(name => !before.has(name) && fs.lstatSync(path.join(projectRoot, dir, name), {throwIfNoEntry: false}))
+      const kept: KeptSkill[] = [
+        ...[...before].filter(([, state]) => state !== 'unchanged').map(([name, state]) => ({name, reason: state as KeptReason, shipped: names.includes(name)})),
+        ...plainFiles.map(name => ({name, reason: 'not-installed' as const, shipped: true})),
+      ].sort((a, b) => a.name.localeCompare(b.name))
+      const removed = [...before].filter(([name, state]) => state === 'unchanged' && !names.includes(name)).map(([name]) => name)
+      const writable = names.filter(name => !plainFiles.includes(name) && (!before.has(name) || before.get(name) === 'unchanged'))
+
+      deleteSkills(projectRoot, dir, removed)
+      if (writable.length > 0) {
+        const agent = agentForFolder(dir, folders.get(dir) ?? [])
+        const result = await installSkills(source, {cwd: projectRoot, config: CONFIG, ...CONFIG, agents: [agent], skills: writable})
+        if (result.failed.length > 0) {
+          throw new SkillsError(`could not write ${result.failed.map(failure => `${failure.skill} for ${failure.agent} (${failure.message})`).join(', ')}`)
+        }
+        for (const name of writable) {
+          const folder = path.join(projectRoot, dir, name)
+          // The library must have written every skill asked for, as a real folder.
+          if (!fs.lstatSync(folder, {throwIfNoEntry: false})?.isDirectory()) throw new SkillsError(`${dir}/${name} was not written — run reactiv skills add again`)
+          writeMarker(folder)
+        }
+      }
       reports.push({
         dir,
-        total: now.length,
-        added: names.filter(name => !had.includes(name)),
-        updated: names.filter(name => had.includes(name)),
-        removed: had.filter(name => !names.includes(name)),
+        total: reactivEntriesIn(path.join(projectRoot, dir)).filter(entry => entry.state === 'unchanged').length,
+        added: writable.filter(name => !before.has(name)),
+        updated: writable.filter(name => before.has(name)),
+        removed,
+        kept,
       })
     }
     return {folders: reports, outside}
@@ -276,16 +369,18 @@ export const addReactivSkills = async (projectRoot: string, agents: string[] = [
 }
 
 /**
- * Removes every `reactiv-*` skill from every tool folder in the project.
- * Other skills are left alone; a skills folder is removed only when nothing
- * else is left in it.
+ * Removes every skill the CLI installed and nobody has changed, from every
+ * tool folder in the project. Any other `reactiv-*` entry is left as it is and
+ * reported; a skills folder is removed only when nothing else is left in it.
  */
 export const removeReactivSkills = async (projectRoot: string): Promise<RemoveResult> => {
-  const {inside: before, outside} = await findInstalledSkills(projectRoot)
+  const {inside: before, outside} = await findReactivEntries(projectRoot)
   const reports: FolderReport[] = []
-  for (const [dir, had] of before) {
-    deleteSkills(projectRoot, dir, had)
-    reports.push({dir, total: 0, added: [], updated: [], removed: had})
+  for (const [dir, entries] of before) {
+    const removed = entries.filter(entry => entry.state === 'unchanged').map(entry => entry.name)
+    deleteSkills(projectRoot, dir, removed)
+    const kept = entries.filter(entry => entry.state !== 'unchanged').map(entry => ({name: entry.name, reason: entry.state as KeptReason, shipped: false}))
+    reports.push({dir, total: 0, added: [], updated: [], removed, kept})
   }
   // An emptied skills folder goes too, unless it is a link or another tool folder is the same directory.
   const realPaths = [...before.keys()].map(dir => realPathOf(projectRoot, dir))
@@ -295,6 +390,16 @@ export const removeReactivSkills = async (projectRoot: string): Promise<RemoveRe
     if (!shared && fs.lstatSync(folder, {throwIfNoEntry: false})?.isDirectory() && fs.readdirSync(folder).length === 0) fs.rmdirSync(folder)
   }
   return {folders: reports, outside}
+}
+
+/** One line per kept entry: which folder, why it was left, and what to do. */
+export const describeKept = (dir: string, skill: KeptSkill, command: 'add' | 'remove'): string => {
+  const why = skill.reason === 'changed' ? 'it changed since reactiv skills add installed it' : 'reactiv skills add did not install it'
+  const what =
+    command === 'add' && skill.shipped
+      ? 'to get the shipped version, delete the folder and run reactiv skills add again'
+      : 'delete it by hand if you no longer need it'
+  return `${dir}/${skill.name} was left as it is: ${why} — ${what}`
 }
 
 export const describeOutside = (folder: OutsideFolder): string =>
