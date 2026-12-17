@@ -35,6 +35,31 @@ Deletes the stored API key and the token cache. Inside a project it also removes
 
 Prints the merchant and app UUID, the key label and holder, the key's expiry, the terms status, whether a cached registry token is valid and until when, and whether the login comes from the stored file or from `REACTIV_API_KEY`. The key itself is never printed. Inside a project it refreshes the registry token when needed.
 
+## Keeping the CLI current
+
+### `reactiv self-update`
+
+Updates the CLI to the latest version published on npm.
+
+```
+reactiv self-update [--check]
+```
+
+| Flag | Effect |
+| --- | --- |
+| `--check` | Only report whether a newer version exists. Nothing is installed. |
+
+What happens:
+
+1. The latest version is read with `npm view @reactivapp/cli@latest version`. When the installed version is already the latest, the command says so and stops.
+2. The CLI works out which package manager installed it by asking npm, pnpm, yarn and bun in turn for their global package folder and checking which one holds the running copy.
+3. That package manager installs the exact latest version globally: `npm install --global`, `pnpm add --global`, `yarn global add` or `bun add --global`. Its output is shown as it runs.
+4. The CLI reads the newly installed version and reports it.
+
+Both npm calls and the install run outside your current folder, so a project's `.npmrc`, which routes `@reactivapp` to Reactiv's private registry, does not decide where the CLI comes from. Your own npm or package manager configuration still applies.
+
+If the running CLI is not a global install of any of the four (for example a copy run with `npx`, or a local checkout), nothing is changed and the command prints the install command for each package manager. If the install fails, for example because npm's global folder needs other permissions, the output above the message says why and the installed version is unchanged.
+
 ## Project commands
 
 ### `reactiv app init`
