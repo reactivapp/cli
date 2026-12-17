@@ -258,6 +258,17 @@ describe('the agent skills step in app init and app upgrade', () => {
       expect(keptError).not.toContain('agent skills')
     }, 120_000)
 
+    it('with skills in the project and a package that ships none, changes and prints nothing about skills', async () => {
+      ship(skillSet('v1', {'reactiv-components': 'reactiv-components'}))
+      await scaffoldWith(['--agent', 'claude-code'])
+      ship(undefined)
+      const result = await upgrade()
+      expect(result.code).toBe(0)
+      expect(`${result.stdout}${result.stderr}`.toLowerCase()).not.toContain('skill')
+      expect(list('.claude/skills')).toEqual(['reactiv-components'])
+      expect(git(['status', '--porcelain', '.claude'])).toBe('')
+    }, 120_000)
+
     it('without skills in the project, prints one hint when the new package ships skills and nothing when it ships none', async () => {
       await scaffoldWith([])
       ship(skillSet('v2', {'reactiv-components': 'reactiv-components'}))

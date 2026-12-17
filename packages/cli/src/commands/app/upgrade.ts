@@ -238,10 +238,12 @@ export class AppUpgrade extends Command {
    * fails the upgrade. Returns the summary lines.
    */
   private async updateSkills(projectRoot: string): Promise<string[]> {
+    // A package that ships no skills (for example an older platform version) leaves the project's skills as they are, silently.
+    if (!shipsSkills(projectRoot)) return []
     try {
       const installed = await findInstalledSkills(projectRoot)
       if (installed.inside.size === 0 && installed.outside.length === 0) {
-        if (shipsSkills(projectRoot)) this.log('Add agent skills: reactiv skills add')
+        this.log('Add agent skills: reactiv skills add')
         return []
       }
       const result = await addReactivSkills(projectRoot)
