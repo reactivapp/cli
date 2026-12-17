@@ -79,7 +79,7 @@ export class AppUpgrade extends Command {
       this.error(`${APP_DIR}/package.json declares @reactivapp/mobile "${previous}", not an exact version, so the CLI cannot tell whether the newest release is an upgrade — name the version with --to`)
     }
     const rollback = isExactVersion(previous)
-      ? `reactiv app upgrade --to ${previous}`
+      ? `reactiv app upgrade --to ${previous}${flags.skills ? '' : ' --no-skills'}`
       : `restore package.json, ${APP_DIR}/package.json and package-lock.json from git (the previous @reactivapp/mobile "${previous}" was not an exact version), then run npm install at the project root`
 
     const ctx = createAuthContext(this)
@@ -218,6 +218,7 @@ export class AppUpgrade extends Command {
         [
           `Upgraded ${versions}, but the project needs a fix before it runs:`,
           ...failures.map(failure => `  ${failure.split('\n').join('\n  ')}`),
+          ...skillLines.map(line => `  ${line}`),
           `  When npm run typecheck passes: reactiv app run ios`,
           `  To undo the upgrade instead: ${rollback}`,
         ].join('\n'),

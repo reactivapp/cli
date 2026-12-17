@@ -100,7 +100,7 @@ What happens:
 4. If the project has Reactiv [agent skills](#agent-skills), they are updated to the ones the new platform version ships, as `reactiv skills add` does on a later run, and the summary lists each folder with what was added, updated and removed. A tool folder that leads outside the project is left alone with a warning. Without skills in the project, one line points to `reactiv skills add` when the new platform package ships some. Nothing is asked, and a failure here is a warning, not a failed upgrade.
 5. `npm run typecheck` runs at the project root.
 
-The CLI never runs `pod install` for you; it prints the step. If the typecheck fails or the dependencies are out of sync afterwards, the change stays in place and the output ends with the rollback command (`reactiv app upgrade --to <previous version>`).
+The CLI never runs `pod install` for you; it prints the step. If the typecheck fails or the dependencies are out of sync afterwards, the change stays in place and the output lists the skill updates already made and ends with the rollback command (`reactiv app upgrade --to <previous version>`, with `--no-skills` when you passed it).
 
 ### `reactiv app submit`
 

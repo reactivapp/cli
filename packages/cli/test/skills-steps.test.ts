@@ -144,10 +144,11 @@ describe('the agent skills step in app init and app upgrade', () => {
     }, 60_000)
 
     // `script` gives the CLI a terminal; the answers arrive on it one by one. Asynchronous, so the mock API keeps answering.
-    const onTerminal = (answers: string[]): Promise<string> =>
+    // An answer of the form {run} is a shell command run at that point instead, like an editor touching the new project.
+    const onTerminal = (answers: Array<string | {run: string}>): Promise<string> =>
       new Promise((resolve, reject) => {
         const command = `node ${binPath} app init --app-uuid ${MERCHANT.appUuid} --path ${workDir}`
-        const feed = answers.map(answer => `sleep 5; printf '${answer}\\n'`).join('; ')
+        const feed = answers.map(answer => (typeof answer === 'string' ? `sleep 5; printf '${answer}\\n'` : answer.run)).join('; ')
         const child = spawn('sh', ['-c', `(${feed}; sleep 5) | script -qec "${command}" /dev/null`], {cwd: workDir, env})
         let out = ''
         child.stdout.on('data', chunk => (out += chunk))
@@ -174,6 +175,31 @@ describe('the agent skills step in app init and app upgrade', () => {
       expect(out).not.toContain('Which AI tools')
       expect(existsSync(join(project, '.claude'))).toBe(false)
       expect(existsSync(join(project, '.agents'))).toBe(false)
+    }, 60_000)
+
+    it.skipIf(!hasScript)('on a terminal, a failed tool question removes nothing from the project', async () => {
+      ship(skillSet('v1', {'reactiv-components': 'reactiv-components'}))
+      const sentinel = join(project, '.editor-state')
+      const bad = Array.from({length: 5}, () => `sleep 1; printf 'x\\n'`).join('; ')
+      const out = await onTerminal(['', {run: `sleep 5; touch ${sentinel}; ${bad}`}])
+      expect(out).toContain('Which AI tools should get the Reactiv skills?')
+      expect(out).toContain('the agent skills were not added (no AI tool was chosen')
+      expect(existsSync(sentinel)).toBe(true)
+      expect(existsSync(join(project, '.claude'))).toBe(false)
+    }, 60_000)
+
+    it.skipIf(!hasScript)('on a terminal, a failed install removes only what the install wrote', async () => {
+      ship(skillSet('v1', {'reactiv-components': 'reactiv-components'}))
+      mkdirSync(join(workDir, 'home', '.claude'))
+      const sentinel = join(project, '.editor-state')
+      // While the question is up: an editor file, and a .agents/skills that is a file, so writing the shared folder fails.
+      const prepare = `sleep 5; touch ${sentinel}; mkdir ${join(project, '.agents')}; printf 'mine\\n' > ${join(project, '.agents', 'skills')}`
+      const out = await onTerminal(['', {run: prepare}, '1 2', ''])
+      expect(out).toContain('the agent skills were not added')
+      expect(existsSync(sentinel)).toBe(true)
+      expect(readFileSync(join(project, '.agents', 'skills'), 'utf8')).toBe('mine\n')
+      expect(existsSync(join(project, '.claude'))).toBe(false)
+      expect(git(['ls-files', '.claude', '.agents'])).toBe('.agents/skills')
     }, 60_000)
   })
 
@@ -207,6 +233,29 @@ describe('the agent skills step in app init and app upgrade', () => {
       expect(result.code).toBe(0)
       expect(list('.claude/skills')).toEqual(['reactiv-components', 'reactiv-screens'])
       expect(result.stdout).not.toContain('agent skills')
+    }, 120_000)
+
+    it('after a failed typecheck, lists the skill updates and a rollback that keeps --no-skills', async () => {
+      ship(skillSet('v1', {'reactiv-components': 'reactiv-components'}))
+      await scaffoldWith(['--agent', 'claude-code'])
+      ship(skillSet('v2', {'reactiv-components': 'reactiv-components'}, 'Version two.'))
+      env = {...env, FAKE_TYPECHECK_FAIL_ON: B}
+      const refreshed = await upgrade()
+      expect(refreshed.code).not.toBe(0)
+      const error = flat(refreshed.errorText)
+      expect(error).toContain('agent skills .claude/skills: 1 skill (0 added, 1 updated, 0 removed)')
+      expect(error.indexOf('agent skills .claude/skills')).toBeLessThan(error.indexOf(`To undo the upgrade instead: reactiv app upgrade --to ${A}`))
+      expect(error).not.toContain('--no-skills')
+
+      // Back to A, keeping the skills as they are, then up again with --no-skills.
+      env = {...env, FAKE_TYPECHECK_FAIL_ON: ''}
+      expect((await upgrade(['--to', A, '--no-skills'])).code).toBe(0)
+      env = {...env, FAKE_TYPECHECK_FAIL_ON: B}
+      const kept = await upgrade(['--no-skills'])
+      expect(kept.code).not.toBe(0)
+      const keptError = flat(kept.errorText)
+      expect(keptError).toContain(`To undo the upgrade instead: reactiv app upgrade --to ${A} --no-skills`)
+      expect(keptError).not.toContain('agent skills')
     }, 120_000)
 
     it('without skills in the project, prints one hint when the new package ships skills and nothing when it ships none', async () => {

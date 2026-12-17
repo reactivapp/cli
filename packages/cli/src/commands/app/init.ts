@@ -229,7 +229,8 @@ export class AppInit extends Command {
    */
   private async addSkills(projectRoot: string, wanted: boolean | undefined, agents: string[]): Promise<string[]> {
     if (!shipsSkills(projectRoot)) return []
-    const before = new Set(fs.readdirSync(projectRoot))
+    // Taken right before the install, so only what the install wrote is removed on an error.
+    let before: Set<string> | undefined
     try {
       const prompter = createTerminalPrompter()
       let add = wanted ?? (agents.length > 0 ? true : undefined)
@@ -243,11 +244,18 @@ export class AppInit extends Command {
       if (agents.length === 0) {
         agents = prompter.interactive ? await askForAgents(prompter, await toolChoices(projectRoot), line => this.log(line)) : await detectedOrDefaultAgents(projectRoot)
       }
+      before = new Set(fs.readdirSync(projectRoot))
       const result = await addReactivSkills(projectRoot, agents)
       for (const folder of result.outside) this.warn(`skipped ${describeOutside(folder)}`)
       return result.folders.map(folder => folder.dir)
     } catch (error) {
-      for (const entry of fs.readdirSync(projectRoot)) if (!before.has(entry)) fs.rmSync(path.join(projectRoot, entry), {recursive: true, force: true})
+      if (before) {
+        try {
+          for (const entry of fs.readdirSync(projectRoot)) if (!before.has(entry)) fs.rmSync(path.join(projectRoot, entry), {recursive: true, force: true})
+        } catch (cleanupError) {
+          this.warn(`could not remove what the agent skills step wrote (${cleanupError instanceof Error ? cleanupError.message : String(cleanupError)}) — check the project before committing`)
+        }
+      }
       this.warn(`the agent skills were not added (${error instanceof Error ? error.message : String(error)}). ${SKILLS_HINT}`)
       return []
     }
