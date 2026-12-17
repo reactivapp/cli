@@ -503,6 +503,23 @@ describe('app submit against a mock vending API and a fixture registry', () => {
     noTokenNoRegistry()
   }, 30_000)
 
+  it('stops before any login on a Storefront query it cannot read', async () => {
+    const storefront = '@reactiv-mobile-core-framework/storefront'
+    mkdirSync(join(projectDir, 'node_modules', '@reactivapp', 'mobile', 'toolchain'), {recursive: true})
+    writeFileSync(
+      join(projectDir, 'node_modules', '@reactivapp', 'mobile', 'toolchain', 'aliases.json'),
+      JSON.stringify({libAliases: {'@reactiv-mobile-core-framework': 'framework'}, libSubEntries: {[storefront]: 'framework/storefront'}}),
+    )
+    writeFileSync(
+      join(projectDir, 'src', 'customizations', 'queries.ts'),
+      `import {createStorefrontClient, gql} from '${storefront}';\nexport const client = createStorefrontClient({apiVersion: '2026-10'});\nconst first = 2;\nexport const P = gql\`query { products(first: \${first}) { nodes { id } } }\`;\n`,
+    )
+    const failure = await submit(['0.1.7'])
+    expect(failure.code).not.toBe(0)
+    expect(flat(failure.stderr)).toContain('src/customizations/queries.ts:4 — a gql template inserts ${…}')
+    noTokenNoRegistry()
+  }, 30_000)
+
   it('re-checks the staged src/ so an import added during login never reaches the pack', async () => {
     await plantDuringLogin(() => writeFileSync(join(projectDir, 'src', 'customizations', 'late.ts'), "import chunk from 'lodash/chunk';\nexport const late = chunk;\n"))
     const failure = await submit(['0.1.7'], {dryRun: false})

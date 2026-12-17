@@ -34,6 +34,7 @@ import {
   writeSubmittedPublicEnv,
 } from '../../lib/public-env.js'
 import {findSecretsInDirectory, formatSecretFindings} from '../../lib/secret-scan.js'
+import {checkStorefrontQueries} from '../../lib/storefront-queries.js'
 import {
   assertLibraryManifest,
   assertReExportTargetsPacked,
@@ -131,6 +132,7 @@ export class AppSubmit extends Command {
     }
     let declaredPackages: DeclaredPackages
     let importWarnings: string[]
+    let storefrontWarnings: string[]
     let publicVariables: PublicVariable[]
     let unreadVariables: string[]
     let publicReads: PublicReads
@@ -143,10 +145,11 @@ export class AppSubmit extends Command {
       assertNoOwnPublicEnv(sourceDir)
       publicReads = findPublicReads(projectRoot)
       unreadVariables = assertPublicReadsSet(publicReads.reads, publicVariables).unread
+      storefrontWarnings = await checkStorefrontQueries(projectRoot)
     } catch (error) {
       this.error(error instanceof Error ? error.message : String(error))
     }
-    for (const warning of importWarnings) this.warn(warning)
+    for (const warning of [...importWarnings, ...storefrontWarnings]) this.warn(warning)
     for (const name of unreadVariables) {
       this.log(`Note: ${name} is set in ${PUBLIC_ENV_FILE} but nothing in ${LIBRARY_SOURCE_DIR}/ reads Config.${name}.`)
     }
