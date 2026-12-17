@@ -7,6 +7,7 @@ import * as path from 'node:path'
 import {assertSupportedPlatform} from '../../lib/auth/context'
 import {capture, run} from '../../lib/npm'
 import {assertDependenciesInSync, readManifest, resolveLayout, type ProjectLayout} from '../../lib/layout'
+import {readPublicEnv, syncAppEnv} from '../../lib/public-env'
 import {assertLibraryManifest} from '../../lib/submission'
 
 /** First booted iPhone/iPad simulator UDID, or undefined. */
@@ -64,14 +65,21 @@ export class AppRun extends Command {
     }
 
     let layout: ProjectLayout
+    let publicEnvChanged: boolean
     try {
       layout = resolveLayout(projectRoot)
       assertLibraryManifest(readManifest(path.join(projectRoot, 'package.json')))
       assertDependenciesInSync(layout)
+      // react-native-config reads app/.env in a build phase that runs on every
+      // native build, and this command always builds, so a change is never skipped.
+      publicEnvChanged = syncAppEnv(layout.appDir, readPublicEnv(projectRoot))
     } catch (error) {
       this.error(error instanceof Error ? error.message : String(error))
     }
     const {appDir} = layout
+    if (publicEnvChanged) {
+      this.log('PUBLIC_ variables changed: their values are compiled into the app, so this run rebuilds it.')
+    }
 
     if (!flags['skip-pods']) {
       this.log('Installing pods…')

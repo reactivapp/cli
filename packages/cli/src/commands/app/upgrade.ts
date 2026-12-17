@@ -11,6 +11,7 @@ import {APP_DIR, assertDependenciesInSync, assertNpmrcFilesIgnored, assertWorksp
 import {npmEnv, runTee} from '../../lib/npm'
 import {loadProjectIdentity, PROJECT_CONFIG, type ProjectIdentity} from '../../lib/project'
 import {defaultBundleIdentifier} from '../../lib/scaffold'
+import {addReactivSkills, describeFolder, describeKept, describeOutside, hasInstalledSkills, shipsSkills} from '../../lib/skills'
 import {
   compareVersions,
   findDelegationSteps,
@@ -35,6 +36,11 @@ export class AppUpgrade extends Command {
 
   static override flags = {
     to: Flags.string({description: 'exact @reactivapp/mobile version to move to (required to move to an older version)'}),
+    skills: Flags.boolean({
+      allowNo: true,
+      default: true,
+      description: 'update the agent skills the CLI installed to the ones the new platform version ships, leaving other or changed reactiv-* folders alone (--no-skills: skip this step)',
+    }),
   }
 
   async run(): Promise<void> {
@@ -73,7 +79,7 @@ export class AppUpgrade extends Command {
       this.error(`${APP_DIR}/package.json declares @reactivapp/mobile "${previous}", not an exact version, so the CLI cannot tell whether the newest release is an upgrade — name the version with --to`)
     }
     const rollback = isExactVersion(previous)
-      ? `reactiv app upgrade --to ${previous}`
+      ? `reactiv app upgrade --to ${previous}${flags.skills ? '' : ' --no-skills'}`
       : `restore package.json, ${APP_DIR}/package.json and package-lock.json from git (the previous @reactivapp/mobile "${previous}" was not an exact version), then run npm install at the project root`
 
     const ctx = createAuthContext(this)
@@ -188,6 +194,8 @@ export class AppUpgrade extends Command {
       fs.rmSync(workDir, {recursive: true, force: true})
     }
 
+    const skillLines = flags.skills ? await this.updateSkills(projectRoot) : []
+
     this.log(`Native step (the CLI does not run it): ${POD_STEP}`)
 
     try {
@@ -204,12 +212,13 @@ export class AppUpgrade extends Command {
     }
 
     const versions = `@reactivapp/mobile ${previous} → ${trio['@reactivapp/mobile']} (react ${trio.react}, react-native ${trio['react-native']})`
-    const summary = [versions, `roll back with: ${rollback}`]
+    const summary = [versions, ...skillLines, `roll back with: ${rollback}`]
     if (failures.length > 0) {
       this.error(
         [
           `Upgraded ${versions}, but the project needs a fix before it runs:`,
           ...failures.map(failure => `  ${failure.split('\n').join('\n  ')}`),
+          ...skillLines.map(line => `  ${line}`),
           `  When npm run typecheck passes: reactiv app run ios`,
           `  To undo the upgrade instead: ${rollback}`,
         ].join('\n'),
@@ -220,5 +229,29 @@ export class AppUpgrade extends Command {
       body: summary,
       nextSteps: ['reactiv app run ios'],
     })
+  }
+
+  /**
+   * Brings the skills the CLI installed in line with the newly installed
+   * platform package, leaving other or changed `reactiv-*` folders alone; when there are none, points to
+   * `reactiv skills add` if the package ships some. Asks nothing and never
+   * fails the upgrade. Returns the summary lines.
+   */
+  private async updateSkills(projectRoot: string): Promise<string[]> {
+    // A package that ships no skills (for example an older platform version) leaves the project's skills as they are, silently.
+    if (!shipsSkills(projectRoot)) return []
+    try {
+      if (!(await hasInstalledSkills(projectRoot))) {
+        this.log('Add agent skills: reactiv skills add')
+        return []
+      }
+      const result = await addReactivSkills(projectRoot)
+      for (const folder of result.outside) this.warn(`skipped ${describeOutside(folder)}`)
+      for (const folder of result.folders) for (const skill of folder.kept) this.warn(describeKept(folder.dir, skill, 'add'))
+      return result.folders.map(folder => `agent skills ${describeFolder(folder)}`)
+    } catch (error) {
+      this.warn(`the agent skills were not updated (${error instanceof Error ? error.message : String(error)}) — run reactiv skills add once that is fixed`)
+      return []
+    }
   }
 }

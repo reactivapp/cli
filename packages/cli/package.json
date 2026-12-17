@@ -41,6 +41,7 @@
     "eslint": "^9.34.0",
     "graphql": "16.15.0",
     "ini": "^5.0.0",
+    "skills": "1.10.1",
     "typescript-eslint": "^8.40.0",
     "vitest": "^3.2.0"
   },
@@ -56,6 +57,9 @@
     "topics": {
       "app": {
         "description": "Work with a Reactiv Plus app project"
+      },
+      "skills": {
+        "description": "Add the AI agent skills the platform ships to the project"
       }
     }
   }

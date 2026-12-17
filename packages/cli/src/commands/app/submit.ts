@@ -22,6 +22,17 @@ import {assertNoAppNativeIntegration} from '../../lib/native-integration.js'
 import {capture, captureAll, isRegistryAuthError, NPM_LOGLEVEL, npmEnv, runTee} from '../../lib/npm.js'
 import {sanitizeForOutput} from '../../lib/auth/errors.js'
 import {loadProjectIdentity, type ProjectIdentity} from '../../lib/project.js'
+import {
+  assertNoOwnPublicEnv,
+  assertPublicReadsSet,
+  describePublicEnv,
+  findPublicReads,
+  PUBLIC_ENV_FILE,
+  type PublicReads,
+  type PublicVariable,
+  readPublicEnv,
+  writeSubmittedPublicEnv,
+} from '../../lib/public-env.js'
 import {findSecretsInDirectory, formatSecretFindings} from '../../lib/secret-scan.js'
 import {checkStorefrontQueries} from '../../lib/storefront-queries.js'
 import {
@@ -122,16 +133,29 @@ export class AppSubmit extends Command {
     let declaredPackages: DeclaredPackages
     let importWarnings: string[]
     let storefrontWarnings: string[]
+    let publicVariables: PublicVariable[]
+    let unreadVariables: string[]
+    let publicReads: PublicReads
     try {
       validateEntryPointSource(fs.readFileSync(entryFile, 'utf8'), path.basename(entryFile))
       declaredPackages = readDeclaredPackages(layout)
       importWarnings = assertImportsDeclared(projectRoot, declaredPackages)
       assertNpmrcFilesIgnored(projectRoot)
+      publicVariables = readPublicEnv(projectRoot)
+      assertNoOwnPublicEnv(sourceDir)
+      publicReads = findPublicReads(projectRoot)
+      unreadVariables = assertPublicReadsSet(publicReads.reads, publicVariables).unread
       storefrontWarnings = await checkStorefrontQueries(projectRoot)
     } catch (error) {
       this.error(error instanceof Error ? error.message : String(error))
     }
     for (const warning of [...importWarnings, ...storefrontWarnings]) this.warn(warning)
+    for (const name of unreadVariables) {
+      this.log(`Note: ${name} is set in ${PUBLIC_ENV_FILE} but nothing in ${LIBRARY_SOURCE_DIR}/ reads Config.${name}.`)
+    }
+    for (const {file, line} of publicReads.unchecked) {
+      this.log(`Note: ${file}:${line} reads Config with a name that is not written out, so the CLI cannot check that ${PUBLIC_ENV_FILE} sets it.`)
+    }
 
     const ctx = createAuthContext(this)
     let auth: RegistryAuth
@@ -168,6 +192,22 @@ export class AppSubmit extends Command {
         this.error(
           `forbidden content found in ${LIBRARY_SOURCE_DIR}/ — remove these entries before submitting:\n${stagedForbidden.map(f => `  ${f}`).join('\n')}`,
         )
+      }
+      // Into the staged copy only, before the secret scan reads it.
+      try {
+        assertNoOwnPublicEnv(path.join(stagingDir, LIBRARY_SOURCE_DIR))
+      } catch (error) {
+        this.error(error instanceof Error ? error.message : String(error))
+      }
+      try {
+        writeSubmittedPublicEnv(stagingDir, publicVariables)
+      } catch (error) {
+        this.error(`could not write the PUBLIC_ variables into the staged ${LIBRARY_SOURCE_DIR}/ (did ${LIBRARY_SOURCE_DIR}/ change while submitting?): ${error instanceof Error ? error.message : String(error)}`)
+      }
+      try {
+        assertPublicReadsSet(findPublicReads(stagingDir).reads, publicVariables)
+      } catch (error) {
+        this.error(error instanceof Error ? error.message : String(error))
       }
 
       const version = nextDraftVersion(
@@ -238,6 +278,10 @@ export class AppSubmit extends Command {
         `registry ${registryUrl}`,
         `sha256 ${sha256}`,
       ]
+
+      if (publicVariables.length > 0) {
+        for (const line of describePublicEnv(publicVariables)) this.log(line)
+      }
 
       if (flags['dry-run']) {
         renderInfo({

@@ -11,6 +11,7 @@
         "bin/run",
         "dist/index.js",
         "dist/ui.mjs",
+        "dist/skills.mjs",
         "dist/THIRD_PARTY_NOTICES.txt",
         "LICENSE",
         "README.md"
@@ -128,6 +129,130 @@
       "reason": "third-party licence text in @reactivapp/cli dist/THIRD_PARTY_NOTICES.txt (generated from the bundled packages; never contacted): debug's author e-mail address"
     },
     {
+      "host": "api.github.com",
+      "reason": "the agent skills library compiled into dist/skills.mjs: looks up a GitHub repository's metadata when the source is a GitHub repository; reactiv skills only ever installs from a local folder, so it is never contacted"
+    },
+    {
+      "host": "codeload.github.com",
+      "reason": "the agent skills library compiled into dist/skills.mjs: compared against a download URL to recognise GitHub archives (remote sources only); never contacted"
+    },
+    {
+      "host": "objects.githubusercontent.com",
+      "reason": "the agent skills library compiled into dist/skills.mjs: compared against a download URL to recognise GitHub archives (remote sources only); never contacted"
+    },
+    {
+      "host": "raw.githubusercontent.com",
+      "reason": "the agent skills library compiled into dist/skills.mjs: compared against a download URL to recognise GitHub files (remote sources only); never contacted"
+    },
+    {
+      "host": "gitlab.com",
+      "reason": "the agent skills library compiled into dist/skills.mjs: parses GitLab source URLs (remote sources only); never contacted"
+    },
+    {
+      "host": "huggingface.co",
+      "reason": "the agent skills library compiled into dist/skills.mjs: a hostname it compares a source URL with (remote sources only); never contacted"
+    },
+    {
+      "host": "skills.sh",
+      "reason": "the agent skills library compiled into dist/skills.mjs: its maker's skill directory: the default search API (searchSkills, never called) and the download service for remote packs; never contacted"
+    },
+    {
+      "host": "www.skills.sh",
+      "reason": "the agent skills library compiled into dist/skills.mjs: its anonymous telemetry endpoint and skills.sh page links; the CLI turns telemetry off (telemetry: false) and installs only from a local folder, so it is never contacted"
+    },
+    {
+      "host": "connectors-skills.zapier.com",
+      "reason": "the agent skills library compiled into dist/skills.mjs: download URL for one third-party remote skill repository (remote sources only); never contacted"
+    },
+    {
+      "host": "developers.notion.com",
+      "reason": "the agent skills library compiled into dist/skills.mjs: install hint printed when a Notion source needs the Notion CLI (Notion sources only); never contacted"
+    },
+    {
+      "host": "schemas.agentskills.io",
+      "reason": "the agent skills library compiled into dist/skills.mjs: the schema identifier a well-known discovery index declares; compared as a string, never fetched"
+    },
+    {
+      "host": "example.com",
+      "reason": "the agent skills library compiled into dist/skills.mjs: placeholder base URL used to validate relative URLs in a discovery index; never contacted"
+    },
+    {
+      "host": "yaml.org",
+      "reason": "not a host: the YAML tag prefix tag:yaml.org,2002: in the yaml parser compiled into dist/skills.mjs"
+    },
+    {
+      "host": "${configuredhost}",
+      "reason": "not a host: a template placeholder (GH_HOST) in the agent skills library compiled into dist/skills.mjs"
+    },
+    {
+      "host": "${githubhost}",
+      "reason": "not a host: a template placeholder in the agent skills library compiled into dist/skills.mjs"
+    },
+    {
+      "host": "${input}",
+      "reason": "not a host: a template placeholder in the agent skills library compiled into dist/skills.mjs"
+    },
+    {
+      "host": "${source}",
+      "reason": "not a host: a template placeholder in the yaml parser compiled into dist/skills.mjs"
+    },
+    {
+      "host": "packs",
+      "reason": "not a host: the Notion pack URL prefix in the agent skills library compiled into dist/skills.mjs"
+    },
+    {
+      "host": "this.dev",
+      "reason": "not a host: a minified property access (file device number) in tar, compiled into dist/skills.mjs"
+    },
+    {
+      "host": "t2.dev",
+      "reason": "not a host: a minified property access (file device number) in tar, compiled into dist/skills.mjs"
+    },
+    {
+      "host": "e.dev",
+      "reason": "not a host: a minified property access (file device number) in tar, compiled into dist/skills.mjs"
+    },
+    {
+      "host": "this.stat.dev",
+      "reason": "not a host: a property access (file device number) in tar, compiled into dist/skills.mjs"
+    },
+    {
+      "host": "this.readentry.dev",
+      "reason": "not a host: a property access (file device number) in tar, compiled into dist/skills.mjs"
+    },
+    {
+      "host": "tar.br",
+      "reason": "not a host: the .tar.br file extension tar checks, compiled into dist/skills.mjs"
+    },
+    {
+      "host": "zcode.app",
+      "reason": "not a host: the macOS application path /Applications/ZCode.app the agent skills library checks to detect that tool (dist/skills.mjs)"
+    },
+    {
+      "host": "code.app",
+      "reason": "not a host: the macOS application path /Applications/MiniMax Code.app the agent skills library checks to detect that tool (dist/skills.mjs)"
+    },
+    {
+      "host": "inference.sh",
+      "reason": "not a host: the display name of one AI tool in the agent skills library's tool table (dist/skills.mjs)"
+    },
+    {
+      "host": "bomb.sh",
+      "reason": "third-party licence text in @reactivapp/cli dist/THIRD_PARTY_NOTICES.txt (generated from the bundled packages; never contacted): @clack/prompts' contributors page, compiled into the agent skills library"
+    },
+    {
+      "host": "mydev.co",
+      "reason": "third-party licence text in @reactivapp/cli dist/THIRD_PARTY_NOTICES.txt (generated from the bundled packages; never contacted): @kwsites packages' author e-mail address, compiled into the agent skills library"
+    },
+    {
+      "host": "n8.io",
+      "reason": "third-party licence text in @reactivapp/cli dist/THIRD_PARTY_NOTICES.txt (generated from the bundled packages; never contacted): ms' author, compiled into the agent skills library"
+    },
+    {
+      "host": "tootallnate.net",
+      "reason": "third-party licence text in @reactivapp/cli dist/THIRD_PARTY_NOTICES.txt (generated from the bundled packages; never contacted): debug's author e-mail address, compiled into the agent skills library"
+    },
+    {
       "host": "shopify.dev",
       "reason": "reactiv app submit fetches the Storefront API schema of the project's apiVersion from Shopify's public schema endpoint (STOREFRONT_SCHEMA_URL), the source Shopify's own code generation tooling reads; only when src/ has Storefront queries"
     },
@@ -160,6 +285,14 @@
     {
       "literal": "`file://${cwd()}/`",
       "reason": "ink strips this prefix from stack-trace paths; a template, not a host. Compiled into dist/ui.mjs"
+    },
+    {
+      "literal": "const internal=metadata.internal;return internal===true",
+      "reason": "not a host: the agent skills library reads a SKILL.md frontmatter field to hide skills marked internal; the exact expression, so a URL with that name is still refused. Compiled into dist/skills.mjs"
+    },
+    {
+      "literal": "host.endsWith(\".internal\")",
+      "reason": "not a host: the agent skills library refuses private-network host suffixes when it fetches a remote source; a guard, not an endpoint. Compiled into dist/skills.mjs"
     }
   ]
 }

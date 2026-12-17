@@ -70,6 +70,11 @@ case "$1" in
         fs.writeFileSync('node_modules/' + name + '/package.json', JSON.stringify(installed));
         if (name === '@reactivapp/mobile') fs.writeFileSync('package-lock.json', JSON.stringify({packages: {'node_modules/@reactivapp/mobile': {version: declared}}}));
       }
+      // The installed platform package ships the skills in FAKE_MOBILE_SKILLS (a folder), or none.
+      if (fs.existsSync('node_modules/@reactivapp/mobile/package.json')) {
+        fs.rmSync('node_modules/@reactivapp/mobile/skills', {recursive: true, force: true});
+        if (process.env.FAKE_MOBILE_SKILLS) fs.cpSync(process.env.FAKE_MOBILE_SKILLS, 'node_modules/@reactivapp/mobile/skills', {recursive: true});
+      }
     "
     echo "added 3 packages"
     exit 0 ;;
