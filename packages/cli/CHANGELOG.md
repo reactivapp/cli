@@ -1,5 +1,15 @@
 # @reactivapp/cli
 
+## 0.12.0
+
+### Minor Changes
+
+- bff800e: Add `reactiv skills add` and `reactiv skills remove`, which copy the AI agent skills the installed platform package ships into the folders your AI tools read (`.claude/skills`, `.agents/skills` and others), update them, or remove them. The CLI marks every skill folder it installs and only replaces or removes those it installed and nobody has changed since; anything else is left as it is, with a warning.
+- 59fbee6: `reactiv app init` offers to add the AI agent skills the platform package ships (`--skills`, `--no-skills`, `--agent <id>`), and `reactiv app upgrade` updates the skills the CLI installed to the new platform version, leaving any `reactiv-*` folder it did not install or that was changed as it is (`--no-skills` to skip). Both do nothing when the platform package ships no skills, and neither fails because of the skills.
+- f7b3a53: Public environment variables: `reactiv app run` checks the `.env` at the project root and writes its `PUBLIC_` variables into a managed block in `app/.env`, where the app reads them through `react-native-config`. `reactiv app submit` checks the file again, stops when `src/` reads a variable that is not set, packs the variables as `src/public.env`, and prints them with a warning that every value is built into the app and readable by anyone who has it.
+- 9be85e0: New `reactiv self-update` command: updates the CLI to the latest version on npm with the package manager that installed it (npm, pnpm, yarn or bun). `--check` only reports whether a newer version exists.
+- 6dd83ab: `reactiv app submit` now checks the Storefront API queries in `src/`. Each query must be a `gql` template with nothing inserted and each `createStorefrontClient` must name a plain quarterly `apiVersion`; the queries are then validated against Shopify's published schema for that version. An invalid query or an unpublished version stops the submit, a deprecated field is a warning, and when the schema cannot be fetched the submit continues with a note. Projects that do not import the Storefront library are not affected.
+
 ## 0.11.6
 
 ### Patch Changes
