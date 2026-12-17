@@ -1,5 +1,5 @@
 import {execFileSync, spawn, spawnSync} from 'node:child_process'
-import {existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync} from 'node:fs'
+import {existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {delimiter, join} from 'node:path'
 import {afterEach, beforeEach, describe, expect, it} from 'vitest'
@@ -250,6 +250,33 @@ describe('the agent skills step in app init and app upgrade', () => {
       const out = flat(result.stdout)
       expect(out).toContain('agent skills .agents/skills: 2 skills (0 added, 2 updated, 0 removed, 1 left as it is)')
       expect(out).toContain('agent skills .claude/skills: 1 skill (0 added, 1 updated, 0 removed, 1 left as it is)')
+    }, 120_000)
+
+    it('leaves a copy of an installed skill, marker included, byte for byte and names it as a copy', async () => {
+      ship(skillSet('v1', {'reactiv-components': 'reactiv-components', 'reactiv-screens': 'reactiv-screens'}))
+      await scaffoldWith(['--agent', 'claude-code'])
+      const skillsDir = join(project, '.claude', 'skills')
+      execFileSync('cp', ['-r', join(skillsDir, 'reactiv-components'), join(skillsDir, 'reactiv-backup')])
+      const backup = join(skillsDir, 'reactiv-backup')
+      const snapshot = (): Record<string, string> =>
+        Object.fromEntries(
+          readdirSync(backup, {recursive: true})
+            .map(String)
+            .sort()
+            .map(file => [file, statSync(join(backup, file)).isFile() ? readFileSync(join(backup, file), 'base64') : 'folder']),
+        )
+      const before = snapshot()
+      expect(Object.keys(before)).toEqual(['.reactiv-skill.json', 'SKILL.md'])
+      ship(skillSet('v2', {'reactiv-components': 'reactiv-components', 'reactiv-screens': 'reactiv-screens'}, 'Version two.'))
+
+      const result = await upgrade()
+      expect(result.code).toBe(0)
+      expect(snapshot()).toEqual(before)
+      for (const name of ['reactiv-components', 'reactiv-screens']) expect(readFileSync(join(skillsDir, name, 'SKILL.md'), 'utf8')).toContain('Version two.')
+      expect(flat(result.stderr)).toContain(
+        '.claude/skills/reactiv-backup was left as it is: it is a copy or a renamed folder of a skill reactiv skills add installed under another name',
+      )
+      expect(flat(result.stdout)).toContain('agent skills .claude/skills: 2 skills (0 added, 2 updated, 0 removed, 1 left as it is)')
     }, 120_000)
 
     it('--no-skills leaves the skills as they are', async () => {
