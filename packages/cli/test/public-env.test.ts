@@ -70,12 +70,16 @@ describe('parsePublicEnv', () => {
     expect(message).not.toContain(line.trim())
   })
 
-  it('refuses a name longer than 64 characters and accepts exactly 64', () => {
+  it('refuses a name longer than 64 characters without printing it, and accepts exactly 64', () => {
     const name64 = `PUBLIC_${'A'.repeat(57)}`
     expect(name64).toHaveLength(64)
     expect(parsePublicEnv(`${name64}=1`)).toHaveLength(1)
-    expect(errorOf(`${name64}B=1`)).toContain('line 1: the name')
-    expect(errorOf(`${name64}B=1`)).toContain('longer than 64 characters')
+    const name65 = `${name64}B`
+    expect(name65).toHaveLength(65)
+    const message = errorOf(`PUBLIC_OK=1\n${name65}=1\n`)
+    expect(message).toContain('line 2: the name is longer than 64 characters')
+    expect(message).not.toContain(name65)
+    expect(message).not.toContain(name64)
   })
 
   it('refuses a name set twice, naming both lines', () => {

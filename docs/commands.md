@@ -105,7 +105,7 @@ import Config from 'react-native-config'
 const apiUrl = Config.PUBLIC_API_URL
 ```
 
-`reactiv app run ios` checks the file and writes its variables, sorted by name, into a block at the end of `app/.env` between the lines `# >>> reactiv public env (managed - do not edit; set PUBLIC_ variables in the .env at the project root) >>>` and `# <<< reactiv public env <<<`. Lines outside the block are kept as they are. Without a `.env`, or without variables, the block is removed. An invalid file stops the command before anything is built. Because the values are compiled into the app, saving `.env` does not refresh a running app: run `reactiv app run ios` again. When the variables differ from the last run, the CLI prints that this run rebuilds the app.
+`reactiv app run ios` checks the file and writes its variables, sorted by name, into a block at the end of `app/.env` between the lines `# >>> reactiv public env (managed - do not edit; set PUBLIC_ variables in the .env at the project root) >>>` and `# <<< reactiv public env <<<`. Lines outside the block are kept as they are. Without a `.env`, or without variables, the block is removed. An invalid file stops the command before anything is built. Because the values are compiled into the app, saving `.env` does not refresh a running app. Metro keeps running in the background after `reactiv app run ios`, and the command will not start while it holds port 8081: stop this project's Metro first (see [`port 8081 is already in use`](troubleshooting.md#port-8081-is-already-in-use)), then run `reactiv app run ios` again. When the variables differ from the last run, the CLI prints that this run rebuilds the app.
 
 `reactiv app submit`, and its dry run, check the file again and:
 

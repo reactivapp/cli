@@ -55,7 +55,7 @@ export const parsePublicEnv = (text: string, file = PUBLIC_ENV_FILE): PublicVari
       return
     }
     if (name.length > MAX_NAME_LENGTH) {
-      fail(`the name ${name} is longer than ${MAX_NAME_LENGTH} characters`)
+      fail(`the name is longer than ${MAX_NAME_LENGTH} characters`)
       return
     }
     const earlier = seen.get(name)
