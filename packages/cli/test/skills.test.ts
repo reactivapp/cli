@@ -288,6 +288,34 @@ describe('skills add and skills remove', () => {
     expect(list('.claude/skills')).toEqual([])
   })
 
+  it('leaves a plain file with a skill-like name alone, in add and in remove', async () => {
+    expect((await skills(['add', '--agent', 'codex'])).code).toBe(0)
+    writeFileSync(join(project, '.agents', 'skills', 'reactiv-notes'), 'my own notes\n')
+    unship('reactiv-screens')
+
+    const update = await skills(['add'])
+    expect(update.code).toBe(0)
+    expect(list('.agents/skills')).toEqual(['reactiv-components', 'reactiv-notes'])
+    expect(flat(update.stdout)).toContain('.agents/skills: 1 skill (0 added, 1 updated, 1 removed)')
+
+    const removal = await skills(['remove'])
+    expect(removal.code).toBe(0)
+    expect(flat(removal.stdout)).toContain('.agents/skills: removed reactiv-components')
+    expect(list('.agents/skills')).toEqual(['reactiv-notes'])
+    expect(read('.agents/skills/reactiv-notes')).toBe('my own notes\n')
+  })
+
+  it('stops before writing anything when a file sits where a shipped skill folder goes', async () => {
+    mkdirSync(join(project, '.agents', 'skills'), {recursive: true})
+    writeFileSync(join(project, '.agents', 'skills', 'reactiv-components'), 'not a folder\n')
+
+    const result = await skills(['add', '--agent', 'codex'])
+    expect(result.code).not.toBe(0)
+    expect(result.errorText).toContain('.agents/skills/reactiv-components is a file where a Reactiv skill folder goes — move or rename it')
+    expect(read('.agents/skills/reactiv-components')).toBe('not a folder\n')
+    expect(list('.agents/skills')).toEqual(['reactiv-components'])
+  })
+
   it('install is another name for add', async () => {
     const result = await skills(['install', '--agent', 'claude-code'])
     expect(result.code).toBe(0)

@@ -188,6 +188,16 @@ describe('endpoint allowlist', () => {
     assert.ok(problems.some(problem => problem.includes('internal infrastructure')))
   })
 
+  it('exempts the skills library expression that reads a frontmatter field, but not a URL with the same name', () => {
+    const name = dotted('metadata', 'internal')
+    const expression = config.allowedLiterals.find(entry => entry.literal.includes(name)).literal
+    assert.deepEqual(findEndpointProblems('dist/x.js', `function f(metadata){${expression}}`, config.allowedHosts, config.allowedLiterals), [])
+    for (const content of [`fetch('https://${name}/latest')`, `const host = '${name}'`]) {
+      const problems = findEndpointProblems('dist/x.js', `function f(metadata){${expression}};${content}`, config.allowedHosts, config.allowedLiterals)
+      assert.ok(problems.length > 0, content)
+    }
+  })
+
   it('reads the host, not the userinfo, from a URL', () => {
     const hosts = extractHosts(`'git+https://git@${dotted('github', 'com')}/reactivapp/cli.git' 'https://user:pw@api.example.test/v1'`)
     assert.deepEqual([...hosts].sort(), ['api.example.test', 'github.com'])
