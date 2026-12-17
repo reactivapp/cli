@@ -384,6 +384,11 @@
     },
     {
       "path": "scripts/pack-allowlist.json",
+      "line": "\"literal\": \"metadata.internal\",",
+      "reason": "the earlier, wider form of the same exemption in this file's history; the history scan reads every version a branch introduced"
+    },
+    {
+      "path": "scripts/pack-allowlist.json",
       "line": "\"literal\": \"host.endsWith(\\\".internal\\\")\",",
       "reason": "the exact third-party literal the tarball inspection exempts (a guard that refuses private-network hosts)"
     },
