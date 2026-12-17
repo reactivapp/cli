@@ -303,6 +303,21 @@ describe('files on disk', () => {
       ])
     })
 
+    it.each([
+      ["import {Config} from 'react-native-config'", 'Config'],
+      ["import {Config as Env} from 'react-native-config'", 'Env'],
+      ["import {default as Env} from 'react-native-config'", 'Env'],
+      ["import Other, {Config as Env} from 'react-native-config'", 'Env'],
+    ])('follows the named import %j', (statement, local) => {
+      expect(readsIn(`${statement}\nexport const u = ${local}.PUBLIC_A\n`).names).toEqual(['PUBLIC_A'])
+    })
+
+    it('ignores type-only named imports and other named exports', () => {
+      expect(readsIn("import type {Config} from 'react-native-config'\nexport type T = typeof Config.PUBLIC_A\n").names).toEqual([])
+      expect(readsIn("import {type Config} from 'react-native-config'\nexport type T = typeof Config.PUBLIC_A\n").names).toEqual([])
+      expect(readsIn("import {NativeConfig} from 'react-native-config'\nexport const u = NativeConfig.PUBLIC_A\n").names).toEqual([])
+    })
+
     it('ignores names outside the PUBLIC_ pattern and type-only imports', () => {
       expect(readsIn(`${IMPORT}export const u = [Config.API_URL, Config['public_x']]\n`).names).toEqual([])
       expect(readsIn("import type Config from 'react-native-config'\nexport type T = typeof Config.PUBLIC_A\n").names).toEqual([])

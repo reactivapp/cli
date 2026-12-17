@@ -750,6 +750,17 @@ describe('app submit against a mock vending API and a fixture registry', () => {
       expect(flat(failure.stderr)).toContain('PUBLIC_API_URL: src/customizations/settings.ts')
     }, 30_000)
 
+    for (const statement of ["import {Config} from 'react-native-config'", "import {Config as Env} from 'react-native-config'", "import {default as Env} from 'react-native-config'"]) {
+      it(`stops on a read through ${statement} that the .env does not set`, async () => {
+        supplyConfig()
+        const local = statement.includes('Env') ? 'Env' : 'Config'
+        writeFileSync(join(projectDir, 'src', 'customizations', 'settings.ts'), `${statement}\nexport const url = ${local}.PUBLIC_API_URL\n`)
+        const failure = await submit(['0.1.7'])
+        expect(failure.code).not.toBe(0)
+        expect(flat(failure.stderr)).toContain('PUBLIC_API_URL: src/customizations/settings.ts')
+      }, 30_000)
+    }
+
     it('counts element access and destructuring reads', async () => {
       supplyConfig()
       writeFileSync(

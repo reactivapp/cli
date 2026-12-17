@@ -207,18 +207,22 @@ export interface PublicReads {
 const literalName = (node: ts.Node | undefined): string | undefined =>
   node !== undefined && (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) ? node.text : undefined
 
-/** The names a parsed source file reads from the default import of react-native-config. */
+/** The names a parsed source file reads from react-native-config's default export or its named export Config. */
 export const collectPublicReads = (source: string, fileName: string): {names: string[]; unchecked: number[]} => {
   const sourceFile = ts.createSourceFile(fileName, source, ts.ScriptTarget.Latest, true, scriptKindFor(fileName))
   const locals = new Set<string>()
   for (const statement of sourceFile.statements) {
-    if (
-      ts.isImportDeclaration(statement) &&
-      literalName(statement.moduleSpecifier) === CONFIG_MODULE &&
-      statement.importClause?.name !== undefined &&
-      !statement.importClause.isTypeOnly
-    ) {
-      locals.add(statement.importClause.name.text)
+    if (!ts.isImportDeclaration(statement) || literalName(statement.moduleSpecifier) !== CONFIG_MODULE) continue
+    const clause = statement.importClause
+    if (clause === undefined || clause.isTypeOnly) continue
+    // import Config from '…'
+    if (clause.name !== undefined) locals.add(clause.name.text)
+    // import {Config}, {Config as Env} or {default as Env} from '…'
+    if (clause.namedBindings !== undefined && ts.isNamedImports(clause.namedBindings)) {
+      for (const specifier of clause.namedBindings.elements) {
+        const imported = (specifier.propertyName ?? specifier.name).text
+        if (!specifier.isTypeOnly && (imported === 'Config' || imported === 'default')) locals.add(specifier.name.text)
+      }
     }
   }
   const names: string[] = []
@@ -256,8 +260,8 @@ export const collectPublicReads = (source: string, fileName: string): {names: st
 }
 
 /**
- * Every PUBLIC_ name the source files under root/src read from the default
- * import of react-native-config: Config.NAME, Config['NAME'] and
+ * Every PUBLIC_ name the source files under root/src read from
+ * react-native-config (its default export or its named export Config): Config.NAME, Config['NAME'] and
  * const {NAME} = Config. Comments and strings are not reads.
  */
 export const findPublicReads = (root: string): PublicReads => {
