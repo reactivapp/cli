@@ -113,6 +113,20 @@ export const findShippedSkills = (projectRoot: string): {dir: string; names: str
   return {dir, names: sorted(names)}
 }
 
+/** Whether the installed platform package ships Reactiv skills; never throws. */
+export const shipsSkills = (projectRoot: string): boolean => {
+  try {
+    findShippedSkills(projectRoot)
+    return true
+  } catch {
+    return false
+  }
+}
+
+/** One line per folder: how many skills it holds and what changed. */
+export const describeFolder = (folder: FolderReport): string =>
+  `${folder.dir}: ${folder.total} skill${folder.total === 1 ? '' : 's'} (${folder.added.length} added, ${folder.updated.length} updated, ${folder.removed.length} removed${folder.kept.length > 0 ? `, ${folder.kept.length} left as ${folder.kept.length === 1 ? 'it is' : 'they are'}` : ''})`
+
 const noShippedSkills = (): SkillsError =>
   new SkillsError(
     `the installed platform package ships no agent skills (no reactiv-* skill in ${SKILLS_SOURCE_DIR}) — move the project to a newer platform release with reactiv app upgrade, then run reactiv skills add again`,

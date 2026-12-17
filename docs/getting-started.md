@@ -56,7 +56,7 @@ reactiv app init
 cd <your-app-folder>
 ```
 
-The CLI asks nothing: it takes the merchant slug and app UUID from your login, resolves the current platform version, downloads the app template and installs dependencies. The folder, the package and the app name in the shell are all the merchant slug, for example `acme`. The project has two parts:
+The CLI takes the merchant slug and app UUID from your login, resolves the current platform version, downloads the app template and installs dependencies. If the platform version ships agent skills for AI coding tools, it asks whether to add them (`--skills` or `--no-skills` answers in advance; see [agent skills](commands.md#agent-skills)); otherwise it asks nothing. The folder, the package and the app name in the shell are all the merchant slug, for example `acme`. The project has two parts:
 
 - **The root is your library.** This is what you submit. Your code lives in `src/`, and `package.json` declares the packages you add.
 - **`app/` is the runnable shell.** It wraps your library in a real app so you can run it. It is never submitted, and the platform version it runs is pinned for you.

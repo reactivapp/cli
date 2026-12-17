@@ -4,9 +4,7 @@ import * as path from 'node:path'
 
 import {createTerminalPrompter} from '../../lib/auth/prompt'
 import {PROJECT_CONFIG} from '../../lib/project'
-import {addReactivSkills, askForAgents, describeKept, describeOutside, detectedOrDefaultAgents, findShippedSkills, hasInstalledSkills, SkillsError, toolChoices, validateAgents} from '../../lib/skills'
-
-const plural = (count: number, word: string): string => `${count} ${word}${count === 1 ? '' : 's'}`
+import {addReactivSkills, askForAgents, describeFolder, describeKept, describeOutside, detectedOrDefaultAgents, findShippedSkills, hasInstalledSkills, SkillsError, toolChoices, validateAgents} from '../../lib/skills'
 
 export class SkillsAdd extends Command {
   static override description =
@@ -63,14 +61,8 @@ export class SkillsAdd extends Command {
     const dirs = result.folders.map(folder => folder.dir)
     renderSuccess({
       headline: 'Reactiv skills are up to date',
-      body: result.folders.map(
-        folder =>
-          `${folder.dir}: ${plural(folder.total, 'skill')} (${folder.added.length} added, ${folder.updated.length} updated, ${folder.removed.length} removed${folder.kept.length > 0 ? `, ${folder.kept.length} left as ${folder.kept.length === 1 ? 'it is' : 'they are'}` : ''})`,
-      ),
-      nextSteps: [
-        `Commit ${dirs.join(' and ')} so everyone working on the project gets the same skills`,
-        ['After', {command: 'reactiv app upgrade'}, 'run', {command: 'reactiv skills add'}, 'again to update them'],
-      ],
+      body: result.folders.map(describeFolder),
+      nextSteps: [`Commit ${dirs.join(' and ')} so everyone working on the project gets the same skills; reactiv app upgrade keeps them up to date`],
     })
   }
 }

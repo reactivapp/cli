@@ -5,12 +5,16 @@ import * as os from 'node:os'
 import * as path from 'node:path'
 
 import {createAuthContext, reportAuthError} from '../../lib/auth/context'
+import {createTerminalPrompter} from '../../lib/auth/prompt'
 import {gitIgnoreState, gitProbeEnv, installRoots} from '../../lib/auth/npmrc'
 import {ensureRegistryAuth, type Identity, type RegistryAuth, resolveIdentity} from '../../lib/auth/token'
 import {assertSameRegistries, BootstrapRegistry, installWithRegistryAuth, skippedInstallScripts} from '../../lib/bootstrap-registry'
 import {APP_DIR, PLATFORM_PACKAGES, readManifest} from '../../lib/layout'
 import {run} from '../../lib/npm'
 import {defaultBundleIdentifier, expandedName, expandTemplate, isSlug} from '../../lib/scaffold'
+import {addReactivSkills, askForAgents, describeKept, describeOutside, detectedOrDefaultAgents, shipsSkills, toolChoices, validateAgents} from '../../lib/skills'
+
+const SKILLS_HINT = 'Add agent skills at any time: reactiv skills add'
 
 const assertNpmrcIgnored = (targetDir: string): void => {
   for (const root of installRoots(targetDir)) {
@@ -39,11 +43,26 @@ export class AppInit extends Command {
     'package-manager': Flags.string({description: 'package manager for the project', options: ['npm'], default: 'npm'}),
     'bundle-id': Flags.string({description: 'iOS bundle identifier (default com.reactiv.<slug>)'}),
     'skip-install': Flags.boolean({description: 'skip dependency installation', default: false}),
+    skills: Flags.boolean({
+      allowNo: true,
+      description: 'add the Reactiv agent skills the platform package ships for your AI coding tools (--no-skills: do not); asked on a terminal when omitted',
+    }),
+    agent: Flags.string({
+      multiple: true,
+      description: 'AI tool to add the agent skills for, by id (repeatable), for example claude-code, codex or cursor; implies --skills',
+    }),
   }
 
   async run(): Promise<void> {
     const {renderSuccess, renderInfo} = await import('@reactivapp/cli-ui')
     const {flags} = await this.parse(AppInit)
+    if (flags.agent && flags.skills === false) this.error('--agent cannot be combined with --no-skills')
+    let agents: string[] = []
+    try {
+      if (flags.agent) agents = await validateAgents(flags.agent)
+    } catch (error) {
+      this.error(error instanceof Error ? error.message : String(error))
+    }
 
     const ctx = createAuthContext(this)
     let identity: Identity
@@ -87,6 +106,7 @@ export class AppInit extends Command {
     let platformVersion = ''
     let reactVersion: string | undefined
     let reactNativeVersion: string | undefined
+    let skillDirs: string[] = []
     try {
       const registry = new BootstrapRegistry(ctx, workDir, auth)
 
@@ -161,6 +181,9 @@ export class AppInit extends Command {
           }
         }
 
+        skillDirs = await this.addSkills(targetDir, flags.skills, agents)
+        for (const dir of skillDirs) createdEntries.add(dir.split('/')[0])
+
         run('git', ['add', '-A'], {cwd: targetDir})
         assertNoNpmrcStaged(targetDir)
         run('git', ['commit', '--quiet', '-m', 'Initial scaffold from @reactivapp/app-template'], {cwd: targetDir})
@@ -192,8 +215,50 @@ export class AppInit extends Command {
         `${fileCount} files expanded to ${targetDir}`,
         `library: package.json + src/ (what gets submitted); runnable shell: ${APP_DIR}/`,
         `platform @reactivapp/mobile@${platformVersion} (react ${reactVersion}, react-native ${reactNativeVersion})`,
+        ...(skillDirs.length > 0 ? [`agent skills: ${skillDirs.join(', ')}`] : []),
       ],
       nextSteps: [`cd ${appSlug}`, 'reactiv app run ios'],
     })
+  }
+
+  /**
+   * Adds the agent skills the installed platform package ships, before the
+   * initial commit. Does nothing when the package ships none, and never fails
+   * the scaffold: on an error it warns, removes what it wrote and goes on.
+   * Returns the skills folders it wrote.
+   */
+  private async addSkills(projectRoot: string, wanted: boolean | undefined, agents: string[]): Promise<string[]> {
+    if (!shipsSkills(projectRoot)) return []
+    // Taken right before the install, so only what the install wrote is removed on an error.
+    let before: Set<string> | undefined
+    try {
+      const prompter = createTerminalPrompter()
+      let add = wanted ?? (agents.length > 0 ? true : undefined)
+      if (add === undefined && prompter.interactive) {
+        add = !/^n/i.test((await prompter.line('Add Reactiv agent skills for your AI coding tool? (Y/n) ')).trim())
+      }
+      if (!add) {
+        this.log(SKILLS_HINT)
+        return []
+      }
+      if (agents.length === 0) {
+        agents = prompter.interactive ? await askForAgents(prompter, await toolChoices(projectRoot), line => this.log(line)) : await detectedOrDefaultAgents(projectRoot)
+      }
+      before = new Set(fs.readdirSync(projectRoot))
+      const result = await addReactivSkills(projectRoot, agents)
+      for (const folder of result.outside) this.warn(`skipped ${describeOutside(folder)}`)
+      for (const folder of result.folders) for (const skill of folder.kept) this.warn(describeKept(folder.dir, skill, 'add'))
+      return result.folders.map(folder => folder.dir)
+    } catch (error) {
+      if (before) {
+        try {
+          for (const entry of fs.readdirSync(projectRoot)) if (!before.has(entry)) fs.rmSync(path.join(projectRoot, entry), {recursive: true, force: true})
+        } catch (cleanupError) {
+          this.warn(`could not remove what the agent skills step wrote (${cleanupError instanceof Error ? cleanupError.message : String(cleanupError)}) — check the project before committing`)
+        }
+      }
+      this.warn(`the agent skills were not added (${error instanceof Error ? error.message : String(error)}). ${SKILLS_HINT}`)
+      return []
+    }
   }
 }
