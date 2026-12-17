@@ -271,8 +271,8 @@
       "reason": "ink strips this prefix from stack-trace paths; a template, not a host. Compiled into dist/ui.mjs"
     },
     {
-      "literal": "metadata.internal",
-      "reason": "not a host: a SKILL.md frontmatter field the agent skills library reads to hide skills marked internal. Compiled into dist/skills.mjs"
+      "literal": "const internal=metadata.internal;return internal===true",
+      "reason": "not a host: the agent skills library reads a SKILL.md frontmatter field to hide skills marked internal; the exact expression, so a URL with that name is still refused. Compiled into dist/skills.mjs"
     },
     {
       "literal": "host.endsWith(\".internal\")",

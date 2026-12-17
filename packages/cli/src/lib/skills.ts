@@ -107,9 +107,10 @@ const skillsFolders = async (): Promise<Map<string, AgentInfo[]>> => {
   return folders
 }
 
+// Skills are folders (or links to them); a plain file with a skill-like name is not one and is left alone.
 const reactivSkillsIn = (dir: string): string[] => {
-  const entries = fs.statSync(dir, {throwIfNoEntry: false})?.isDirectory() ? fs.readdirSync(dir) : []
-  return sorted(entries.filter(name => REACTIV_SKILL.test(name)))
+  const entries = fs.statSync(dir, {throwIfNoEntry: false})?.isDirectory() ? fs.readdirSync(dir, {withFileTypes: true}) : []
+  return sorted(entries.filter(entry => (entry.isDirectory() || entry.isSymbolicLink()) && REACTIV_SKILL.test(entry.name)).map(entry => entry.name))
 }
 
 /**
@@ -223,6 +224,16 @@ export const addReactivSkills = async (projectRoot: string, agents: string[] = [
     const names = sorted(source.skills.filter(skill => skill.path === skill.name && shipped.names.includes(skill.name)).map(skill => skill.name))
     if (names.length === 0) throw noShippedSkills()
 
+    // A file where a shipped skill's folder belongs is not ours to replace: stop before anything is written.
+    const blocked = [...targets].flatMap(dir =>
+      names.map(name => path.join(dir, name)).filter(entry => {
+        const stats = fs.lstatSync(path.join(projectRoot, entry), {throwIfNoEntry: false})
+        return stats !== undefined && !stats.isDirectory() && !stats.isSymbolicLink()
+      }),
+    )
+    if (blocked.length > 0) {
+      throw new SkillsError(`${blocked.join(', ')} ${blocked.length === 1 ? 'is a file' : 'are files'} where a Reactiv skill folder goes — move or rename ${blocked.length === 1 ? 'it' : 'them'}, then run reactiv skills add again`)
+    }
     for (const [dir, had] of before) deleteSkills(projectRoot, dir, had.filter(name => !names.includes(name)))
     const agentIds = [...targets].map(dir => agentForFolder(dir, folders.get(dir) ?? []))
     const result = await installSkills(source, {cwd: projectRoot, config: CONFIG, ...CONFIG, agents: agentIds, skills: names})
