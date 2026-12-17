@@ -148,4 +148,41 @@ describe('app init and app run on the library layout', () => {
     expect(flat(result.errorText)).toContain('date-fns is declared but not installed — run `npm install` at the project root')
     expect(readFileSync(podLog, 'utf8')).toBe('')
   }, 60_000)
+
+  describe('PUBLIC_ variables', () => {
+    const start = '# >>> reactiv public env (managed - do not edit; set PUBLIC_ variables in the .env at the project root) >>>'
+    const end = '# <<< reactiv public env <<<'
+    const runIos = (project: string) => runCli(['app', 'run', 'ios'], {cwd: project, env})
+
+    it('writes the block into app/.env before building, says the run rebuilds, and says nothing when unchanged', async () => {
+      expect((await init()).code).toBe(0)
+      const project = join(workDir, 'acme')
+      const shellEnv = readFileSync(join(project, 'app', '.env'), 'utf8')
+      expect(shellEnv).toBe(`REACTIV_APP_IDENTIFIER=${MERCHANT.appUuid}\n`)
+      writeFileSync(join(project, '.env'), '# mine\nPUBLIC_B=2\nPUBLIC_A=1\n')
+      const first = await runIos(project)
+      expect(first.stdout).toContain('PUBLIC_ variables changed: their values are compiled into the app, so this run rebuilds it.')
+      expect(readFileSync(join(project, 'app', '.env'), 'utf8')).toBe(`${shellEnv}${start}\nPUBLIC_A=1\nPUBLIC_B=2\n${end}\n`)
+      expect(readFileSync(podLog, 'utf8')).toMatch(/\/acme\/app\/ios\|install$/m)
+      const second = await runIos(project)
+      expect(second.stdout).not.toContain('PUBLIC_ variables changed')
+      writeFileSync(join(project, '.env'), '')
+      const third = await runIos(project)
+      expect(third.stdout).toContain('PUBLIC_ variables changed')
+      expect(readFileSync(join(project, 'app', '.env'), 'utf8')).toBe(shellEnv)
+    }, 60_000)
+
+    it('stops on an invalid .env before anything is started or written', async () => {
+      expect((await init()).code).toBe(0)
+      const project = join(workDir, 'acme')
+      const shellEnv = readFileSync(join(project, 'app', '.env'), 'utf8')
+      writeFileSync(join(project, '.env'), 'PUBLIC_A=has space at end \n')
+      const result = await runIos(project)
+      expect(result.code).not.toBe(0)
+      expect(flat(result.errorText)).toContain('line 1: the value of PUBLIC_A starts or ends with a space')
+      expect(result.errorText).not.toContain('has space at end')
+      expect(readFileSync(podLog, 'utf8')).toBe('')
+      expect(readFileSync(join(project, 'app', '.env'), 'utf8')).toBe(shellEnv)
+    }, 60_000)
+  })
 })
