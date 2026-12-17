@@ -51,7 +51,7 @@ reactiv self-update [--check]
 
 What happens:
 
-1. The latest version is read with `npm view @reactivapp/cli version`. When the installed version is already the latest, the command says so and stops.
+1. The latest version is read with `npm view @reactivapp/cli@latest version`. When the installed version is already the latest, the command says so and stops.
 2. The CLI works out which package manager installed it by asking npm, pnpm, yarn and bun in turn for their global package folder and checking which one holds the running copy.
 3. That package manager installs the exact latest version globally: `npm install --global`, `pnpm add --global`, `yarn global add` or `bun add --global`. Its output is shown as it runs.
 4. The CLI reads the newly installed version and reports it.

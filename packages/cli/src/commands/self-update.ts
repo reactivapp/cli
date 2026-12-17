@@ -1,7 +1,7 @@
 import {Command, Flags} from '@oclif/core'
 import * as os from 'node:os'
 
-import {npmEnv, run} from '../lib/npm'
+import {run} from '../lib/npm'
 import {
   CLI_PACKAGE,
   detectGlobalInstall,
@@ -10,6 +10,7 @@ import {
   installCommand,
   installedVersion,
   PACKAGE_MANAGERS,
+  selfUpdateEnv,
 } from '../lib/self-update'
 import {compareVersions} from '../lib/upgrade'
 
@@ -60,7 +61,7 @@ export class SelfUpdate extends Command {
     this.log(`Updating with ${install.manager}: ${formatCommand(command)}`)
     try {
       // Outside any project, so a project's .npmrc does not route @reactivapp elsewhere.
-      run(command[0], command[1], {cwd: os.tmpdir(), env: npmEnv()})
+      run(command[0], command[1], {cwd: os.tmpdir(), env: selfUpdateEnv()})
     } catch {
       this.error(
         `${formatCommand(command)} failed, so reactiv is still ${current}. The output above says why; fix that and run reactiv self-update again.`,

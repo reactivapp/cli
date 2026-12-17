@@ -2,7 +2,7 @@ import * as fs from 'node:fs'
 import * as os from 'node:os'
 import * as path from 'node:path'
 
-import {captureAll, NPM_LOGLEVEL, npmEnv, type CaptureAllResult} from './npm'
+import {captureAll, NPM_LOGLEVEL, type CaptureAllResult} from './npm'
 
 export const CLI_PACKAGE = '@reactivapp/cli'
 
@@ -15,15 +15,21 @@ const GLOBAL_ROOT_QUERY: Record<PackageManager, [string, string[]]> = {
   npm: ['npm', ['root', '-g', '--loglevel', NPM_LOGLEVEL]],
   pnpm: ['pnpm', ['root', '-g']],
   yarn: ['yarn', ['global', 'dir']],
-  bun: ['bun', ['pm', 'bin', '-g']],
+  bun: ['bun', ['pm', 'ls', '-g']],
 }
 
 /**
  * Turn the query's output into the global node_modules directory. yarn prints
- * its global folder and bun its global bin folder; both keep the packages in a
- * node_modules folder next to it.
+ * its global folder, which keeps the packages in node_modules. bun's package
+ * list starts with `<global folder> node_modules (N installed)`, which follows
+ * BUN_INSTALL_GLOBAL_DIR and bunfig, unlike its bin folder.
  */
 export const globalNodeModules = (manager: PackageManager, output: string): string | undefined => {
+  if (manager === 'bun') {
+    const header = /^(\/.*?) node_modules \(/m.exec(output)
+    return header ? path.join(header[1], 'node_modules') : undefined
+  }
+
   const line = output
     .split('\n')
     .map(entry => entry.trim())
@@ -31,7 +37,6 @@ export const globalNodeModules = (manager: PackageManager, output: string): stri
     .at(-1)
   if (!line) return undefined
   if (manager === 'yarn') return path.join(line, 'node_modules')
-  if (manager === 'bun') return path.join(path.dirname(line), 'install', 'global', 'node_modules')
   return line
 }
 
@@ -66,7 +71,15 @@ export interface GlobalInstall {
 
 export type Runner = (command: string, args: string[]) => CaptureAllResult
 
-const neutralRun: Runner = (command, args) => captureAll(command, args, {cwd: os.tmpdir(), env: npmEnv()})
+/**
+ * The environment for self-update's package manager calls: the user's own
+ * configuration, NPM_CONFIG_USERCONFIG included, so a custom global prefix is
+ * honoured. Only an inherited npm log level goes; each npm call sets its own.
+ */
+export const selfUpdateEnv = (base: NodeJS.ProcessEnv = process.env): NodeJS.ProcessEnv =>
+  Object.fromEntries(Object.entries(base).filter(([key]) => !/^npm_config_loglevel$/i.test(key)))
+
+const neutralRun: Runner = (command, args) => captureAll(command, args, {cwd: os.tmpdir(), env: selfUpdateEnv()})
 
 /** Find which package manager installed the running CLI globally, if any. */
 export const detectGlobalInstall = (packageDir: string, runner: Runner = neutralRun): GlobalInstall | undefined => {
@@ -104,10 +117,11 @@ const EXACT_VERSION = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/
 /**
  * The version the registry tags latest. Run outside any project so a
  * project's .npmrc, which routes @reactivapp to Reactiv's private registry,
- * does not decide where the CLI comes from.
+ * does not decide where the CLI comes from. The tag and the plain-text output
+ * are explicit so npm_config_tag and npm_config_json cannot change the answer.
  */
 export const fetchLatestVersion = (runner: Runner = neutralRun): string => {
-  const result = runner('npm', ['view', CLI_PACKAGE, 'version', '--loglevel', NPM_LOGLEVEL])
+  const result = runner('npm', ['view', `${CLI_PACKAGE}@latest`, 'version', '--json=false', '--loglevel', NPM_LOGLEVEL])
   const version = result.stdout.split('\n').at(-1)?.trim() ?? ''
   if (result.status !== 0 || !EXACT_VERSION.test(version)) {
     const reason = result.stderr.split('\n').find(line => line.trim() !== '') ?? 'no version in the response'

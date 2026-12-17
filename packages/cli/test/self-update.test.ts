@@ -14,6 +14,7 @@ import {
   installedVersion,
   ownsInstall,
   type Runner,
+  selfUpdateEnv,
 } from '../src/lib/self-update'
 
 const ok = (stdout: string) => ({status: 0, stdout, stderr: ''})
@@ -39,7 +40,8 @@ describe('self-update helpers', () => {
     expect(globalNodeModules('npm', '/usr/local/lib/node_modules\n')).toBe('/usr/local/lib/node_modules')
     expect(globalNodeModules('pnpm', '/home/u/.local/share/pnpm/global/5/node_modules')).toBe('/home/u/.local/share/pnpm/global/5/node_modules')
     expect(globalNodeModules('yarn', 'warning something\n/home/u/.config/yarn/global\n')).toBe('/home/u/.config/yarn/global/node_modules')
-    expect(globalNodeModules('bun', '/home/u/.bun/bin')).toBe('/home/u/.bun/install/global/node_modules')
+    expect(globalNodeModules('bun', '/home/u/.bun/install/global node_modules (3 installed)\n├── a@1.0.0\n')).toBe('/home/u/.bun/install/global/node_modules')
+    expect(globalNodeModules('bun', '/opt/bun packages node_modules (1 installed)')).toBe('/opt/bun packages/node_modules')
     expect(globalNodeModules('npm', 'not a path')).toBeUndefined()
   })
 
@@ -81,6 +83,20 @@ describe('self-update helpers', () => {
     expect(formatCommand(installCommand('pnpm', '1.2.3'))).toBe('pnpm add --global @reactivapp/cli@1.2.3')
     expect(formatCommand(installCommand('yarn', '1.2.3'))).toBe('yarn global add @reactivapp/cli@1.2.3')
     expect(formatCommand(installCommand('bun', '1.2.3'))).toBe('bun add --global @reactivapp/cli@1.2.3')
+  })
+
+  it('asks for the latest tag as plain text', () => {
+    const calls: string[][] = []
+    fetchLatestVersion((command, args) => {
+      calls.push([command, ...args])
+      return ok('0.12.0')
+    })
+    expect(calls[0]).toEqual(['npm', 'view', '@reactivapp/cli@latest', 'version', '--json=false', '--loglevel', 'notice'])
+  })
+
+  it('keeps the user’s npm configuration but not an inherited log level', () => {
+    const env = selfUpdateEnv({NPM_CONFIG_USERCONFIG: '/home/u/.npmrc-custom', npm_config_loglevel: 'silly', PATH: '/bin'})
+    expect(env).toEqual({NPM_CONFIG_USERCONFIG: '/home/u/.npmrc-custom', PATH: '/bin'})
   })
 
   it('reads the latest version and refuses anything that is not one', () => {
