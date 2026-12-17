@@ -55,8 +55,10 @@ The [getting started guide](docs/getting-started.md) walks through each step, in
 | `reactiv app run ios` | Builds and runs the app on the iOS simulator with Metro in the background |
 | `reactiv app upgrade` | Moves the project to another platform version, reinstalls and runs the typecheck |
 | `reactiv app submit` | Validates and packs your library, then publishes it as a draft for review |
+| `reactiv skills add` | Copies the AI agent skills the installed platform package ships into the folders your AI tools read, or updates them |
+| `reactiv skills remove` | Removes the skills `reactiv skills add` installed and nobody has changed since, and leaves everything else alone |
 
-`reactiv --help` lists the top-level commands and `reactiv app --help` the project commands. Every command accepts `--help`. The full reference, including flags, environment variables and the files the CLI writes, is in [docs/commands.md](docs/commands.md).
+`reactiv --help` lists the top-level commands, `reactiv app --help` the project commands and `reactiv skills --help` the agent skill commands. Every command accepts `--help`. The full reference, including flags, environment variables and the files the CLI writes, is in [docs/commands.md](docs/commands.md).
 
 ## Documentation
 

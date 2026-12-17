@@ -74,6 +74,22 @@ Try again in a few minutes. When the service answered, the message includes a re
 
 `reactiv app submit` published your version, but Reactiv did not record it as a submission, so it does not appear in the Dashboard yet. The first line says why: Reactiv could not be reached (try again in a few minutes), too many submissions (try again later), or a refusal such as a revoked or expired key (fix that first, for example with `reactiv login`). Then run the command the CLI printed on a line of its own, `reactiv app submit --record <version>`. It sends only the record call; it does not pack or publish again, so the version Reactiv reviews is the one already published. Do not run a plain `reactiv app submit` instead: that publishes a new draft version.
 
+## `the platform package is not installed`
+
+`reactiv skills add` copies the skills from the installed platform package, and `node_modules/@reactivapp/mobile` is missing. Run `npm install` at the project root, then `reactiv skills add` again.
+
+## `the installed platform package ships no agent skills`
+
+The platform version the project is on does not include agent skills. Move the project to a newer platform release with `reactiv app upgrade`, then run `reactiv skills add` again.
+
+## `… was left as it is`
+
+`reactiv skills add` and `reactiv skills remove` only replace or remove skill folders that `reactiv skills add` installed and nobody has changed since. The warning names a `reactiv-*` folder that is not one of those, and says why:
+
+- `reactiv skills add did not install it`: it has no `.reactiv-skill.json` marker, or it is a link. If it is yours, give it a name that does not start with `reactiv-`; otherwise delete it by hand.
+- `it is a copy or a renamed folder of a skill reactiv skills add installed under another name`: the marker names another folder. The CLI leaves the copy alone; delete it by hand if you no longer need it.
+- `it changed since reactiv skills add installed it`: a file in it was edited, added or removed. To get the shipped version, delete the folder and run `reactiv skills add` again. If that was the only Reactiv skill in that tool folder, the folder no longer counts as in use, so name the tool: `reactiv skills add --agent <id>`.
+
 ## `Reactiv's token service no longer serves this CLI's API version`
 
 Update the CLI: `reactiv self-update`. On a version older than the command, reinstall it with the package manager you installed it with, for example `npm install -g @reactivapp/cli@latest` or `pnpm add -g @reactivapp/cli@latest`.

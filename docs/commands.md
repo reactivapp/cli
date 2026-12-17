@@ -1,6 +1,6 @@
 # Command reference
 
-Every command accepts `--help`. `reactiv --help` lists the top-level commands and the `app` topic; `reactiv app --help` lists the project commands.
+Every command accepts `--help`. `reactiv --help` lists the top-level commands and the `app` and `skills` topics; `reactiv app --help` lists the project commands and `reactiv skills --help` the agent skill commands.
 
 The CLI runs on macOS and Linux with Node.js 24 or newer. `reactiv app run` needs macOS with Xcode and CocoaPods.
 
@@ -182,6 +182,38 @@ The checks are listed in [Project layout](project-layout.md#what-reactiv-app-sub
 
 After the publish the CLI records the version with Reactiv as a submission, sending only the version; Reactiv works out the store from your API key. The receipt then ends with two more lines: `submission <id>` and `dashboard <link>`, the submission's page in the Reactiv Dashboard. The link is printed once more on a line of its own below the receipt, so it can be opened or copied in one piece. A network error or a server error is tried three times in all, one and then two seconds apart; a refusal, including "too many submissions", is not retried. If recording still fails, the published version is kept and the CLI does not publish it again: it prints why, the version, and `reactiv app submit --record <version>` on a line of its own, and exits with an error. Run that command once the cause is fixed. Recording the same version twice is harmless, because Reactiv records each version of a store only once. When `--record` itself fails, it offers to run the same command again only if the failure can pass (Reactiv unreachable, too many submissions, or Reactiv not finding or not answering the record request); a refusal such as a revoked key needs its cause fixed first.
 
+## Agent skills
+
+Agent skills are folders with a `SKILL.md` file that AI coding tools such as Claude Code, Codex, Cursor, GitHub Copilot and Gemini CLI read from the project. The platform package `@reactivapp/mobile` ships Reactiv's skills; these commands copy them from the installed package into the folders your tools read. The CLI itself contains no skills, so the skills always match the platform version the project is on. Both commands run from the project root, need no login and no network, and write only inside the project.
+
+### `reactiv skills add`
+
+Adds the skills, or updates the ones already in the project. `reactiv skills install` is the same command.
+
+```
+reactiv skills add [--agent <id>]... [--yes]
+```
+
+| Flag | Effect |
+| --- | --- |
+| `-a`, `--agent <id>` | Add the skills for this AI tool, for example `claude-code`, `codex`, `cursor`, `github-copilot` or `gemini-cli`. Repeat it for several tools. An unknown id is refused with the list of valid ones. Skips the question on the first run; on later runs it adds a tool to the ones already in use. |
+| `-y`, `--yes` | Never ask. On the first run, use the AI tools detected on this machine; when none is detected, Claude Code and the shared `.agents/skills` folder. Also accepted as `--non-interactive`. |
+
+What happens:
+
+1. The skills are read from `node_modules/@reactivapp/mobile/skills`. Only folders named `reactiv-<words>` (lowercase letters, digits and dashes) that hold a `SKILL.md` are taken; anything else there is ignored. Links are never followed, and only regular files are copied; a `skills` folder that is itself a link is refused.
+2. On the first run (no skill installed by `reactiv skills add` anywhere in the project), the CLI asks which AI tools to add the skills for: a numbered list with the tools detected on this machine marked, followed by common ones. Press Enter to accept the marked tools, or type the numbers you want. Without a terminal, pass `--agent` or `--yes`.
+3. On later runs nothing is asked: every tool folder that holds a skill `reactiv skills add` installed is updated. There is no separate state file; the installed skill folders themselves record which tools are in use.
+4. Every skill folder the CLI installs gets a small marker file, `.reactiv-skill.json`, with the folder's name and a hash of its other files. In each tool folder, a shipped skill that is missing is added. One that the CLI installed and nobody has changed since is replaced as a whole folder, and one of those that the platform no longer ships is removed.
+5. Any other `reactiv-*` folder is left exactly as it is, with a warning that names it: one the CLI did not install (no marker, or a link), one that changed since it was installed, and a copy or rename of an installed skill under another name. To get the shipped version of a skill you changed, delete its folder and run `reactiv skills add` again. If that was the only Reactiv skill in that tool folder, the folder no longer counts as in use, so name the tool: `reactiv skills add --agent <id>`. Skills whose name does not start with `reactiv-` are never read, changed or removed.
+6. The output lists each folder with how many unchanged skills the CLI installed it holds afterwards (folders left as they are are not counted), and how many were added, updated, removed and left as they are.
+
+Claude Code reads `.claude/skills`; most other tools read the shared `.agents/skills`. Both commands write and delete only inside the project: a tool folder that is a link to a folder outside the project is skipped with a warning that names it (a link to another folder inside the project works). The skills are real copies, not links, so commit these folders and everyone working on the project gets the same skills. Run `reactiv skills add` again after `reactiv app upgrade` to bring them in line with the new platform version.
+
+### `reactiv skills remove`
+
+Removes the skills `reactiv skills add` installed and nobody has changed since, from every AI tool folder in the project, and prints what it removed. Any other `reactiv-*` folder (one the CLI did not install, or one that changed) is left as it is with a warning, and skills with other names are never touched. A skills folder is removed only when nothing else is left in it. Nothing is asked, and running it when there is nothing to remove succeeds.
+
 ## Environment variables
 
 | Variable | Effect |
@@ -199,5 +231,6 @@ After the publish the CLI records the version with Reactiv as a submission, send
 | `<project>/.npmrc` and `<project>/app/.npmrc` | A managed block between `# >>> reactiv` and `# <<< reactiv` markers holding the registry URLs, the token and `legacy-peer-deps=true`, so plain `npm install` works for the token's lifetime and resolves the same tree the CLI does. The CLI refuses to write it into a file git does not ignore (where git can tell), into a symlink, or into a file readable by others (it makes the file `0600` first). Your own lines outside the block are kept, except `@reactivapp` and `@reactiv-submissions` registry lines and token lines for the registry host shape, which the block replaces. |
 | `<project>/app/.env` | `reactiv app run` keeps your `PUBLIC_` variables from `<project>/.env` in a managed block between `# >>> reactiv public env` and `# <<< reactiv public env <<<` markers at the end of the file. Lines outside the block are kept. |
 | `<project>/.reactiv-metro.log` | Metro's output from `reactiv app run`. |
+| `<project>/.claude/skills/reactiv-*`, `<project>/.agents/skills/reactiv-*` and the other AI tool folders you chose | Copies of the agent skills the platform package ships, written by `reactiv skills add` and removed by `reactiv skills remove`. Each holds a `.reactiv-skill.json` marker with a hash of its files. Meant to be committed, marker included. |
 
 Registry tokens are short-lived (up to 12 hours). `reactiv login` and `reactiv whoami` run inside a project, and `app init`, `app upgrade` and `app submit`, refresh the token when it is missing or about to expire; `app run` and a login that only validates `REACTIV_API_KEY` do not. The CLI only accepts registry URLs from Reactiv's token service that are https and match the expected registry host shape; anything else is refused and nothing is written.

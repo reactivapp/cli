@@ -5,6 +5,8 @@ import {AppUpgrade} from './commands/app/upgrade'
 import {Login} from './commands/login'
 import {Logout} from './commands/logout'
 import {SelfUpdate} from './commands/self-update'
+import {SkillsAdd} from './commands/skills/add'
+import {SkillsRemove} from './commands/skills/remove'
 import {Whoami} from './commands/whoami'
 
 export const COMMANDS = {
@@ -15,6 +17,8 @@ export const COMMANDS = {
   login: Login,
   logout: Logout,
   'self-update': SelfUpdate,
+  'skills:add': SkillsAdd,
+  'skills:remove': SkillsRemove,
   whoami: Whoami,
 }
 

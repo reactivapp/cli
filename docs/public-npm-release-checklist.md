@@ -12,7 +12,7 @@ Expected tarball contents (`pnpm pack:inspect` prints the live listing):
 
 | Package | Entries |
 | --- | --- |
-| `@reactivapp/cli` | `package.json`, `README.md`, `LICENSE`, `bin/run`, `dist/index.js`, `dist/ui.mjs`, `dist/THIRD_PARTY_NOTICES.txt` |
+| `@reactivapp/cli` | `package.json`, `README.md`, `LICENSE`, `bin/run`, `dist/index.js`, `dist/ui.mjs`, `dist/skills.mjs`, `dist/THIRD_PARTY_NOTICES.txt` |
 | `@reactivapp/cli-ui` | `package.json`, `README.md`, `LICENSE`, `dist/{index,render-once,tokens}.{js,d.ts}`, `dist/components/Banner.{js,d.ts}` |
 
 No TypeScript source, source maps, tests, config files, `.npmrc`, or repository docs ship. `LICENSE` is the repository's license file; pnpm adds it to every package tarball. The gate also fails when a file the manifest points at (`main`, `types`, `bin`, `exports`) is missing from the tarball.
@@ -53,7 +53,8 @@ Registry *names* still appear: the CLI runs `npm view`/`npm pack` for `@reactiva
 
 ## 4. Dependencies
 
-- The one runtime dependency is `typescript`, pinned to an exact version (it has no dependencies of its own). `@oclif/core`, cli-ui, `ink`, `react` and their dependencies are compiled into `dist/` at build time from the versions in `pnpm-lock.yaml`.
+- The one runtime dependency is `typescript`, pinned to an exact version (it has no dependencies of its own). `@oclif/core`, cli-ui, `ink`, `react`, the agent skills library `skills` and their dependencies are compiled into `dist/` at build time from the versions in `pnpm-lock.yaml`.
+- `skills` (pinned to an exact version) is compiled into `dist/skills.mjs`, which only `reactiv skills` loads. It can fetch skills from GitHub, GitLab and other hosts and send anonymous telemetry, which is why its hosts are in `allowedHosts`; the CLI only ever gives it a local folder and passes `telemetry: false` and `lockfile: false`, so it opens no network connection. It also carries third-party code inside its own files; their licences come from its `dist/THIRD-PARTY-LICENSES.md.gz` and are added to `dist/THIRD_PARTY_NOTICES.txt`.
 - `typescript` is a runtime dependency on purpose. `reactiv app submit` uses the compiler API as a parser for the entry-point and import checks. It is the heaviest part of the install.
 - `ink`'s optional React DevTools bridge (and `ws`, which it needs) is left out of the build; with `DEV=true` ink prints its usual hint that `react-devtools-core` is missing.
 - `@oclif/core` has no update-check or telemetry of its own. The plugins that add them are not installed.
