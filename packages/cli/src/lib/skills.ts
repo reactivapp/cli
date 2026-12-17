@@ -37,7 +37,7 @@ export class SkillsError extends Error {}
 export interface FolderReport {
   /** Skills folder, relative to the project root. */
   dir: string
-  /** Skills the CLI installed that are in the folder afterwards. */
+  /** Skills the CLI installed that are in the folder afterwards and unchanged since (kept ones are not counted); 0 after a remove. */
   total: number
   added: string[]
   updated: string[]
@@ -192,7 +192,9 @@ const skillState = (folder: string): SkillState => {
     return 'changed'
   }
   const hasSkillMd = fs.lstatSync(path.join(folder, 'SKILL.md'), {throwIfNoEntry: false})?.isFile()
-  return hasSkillMd && recorded === hashSkillFolder(folder) ? 'unchanged' : 'changed'
+  // Both digests must exist: a marker without one never matches a folder that cannot be hashed.
+  const current = hashSkillFolder(folder)
+  return hasSkillMd && typeof recorded === 'string' && current !== undefined && recorded === current ? 'unchanged' : 'changed'
 }
 
 // Every reactiv-* entry in a tool folder, with its state. A plain file is not a skill and is left out.
@@ -397,7 +399,7 @@ export const describeKept = (dir: string, skill: KeptSkill, command: 'add' | 're
   const why = skill.reason === 'changed' ? 'it changed since reactiv skills add installed it' : 'reactiv skills add did not install it'
   const what =
     command === 'add' && skill.shipped
-      ? 'to get the shipped version, delete the folder and run reactiv skills add again'
+      ? 'to get the shipped version, delete the folder and run reactiv skills add again (with --agent <id> if it was the only Reactiv skill there)'
       : 'delete it by hand if you no longer need it'
   return `${dir}/${skill.name} was left as it is: ${why} — ${what}`
 }

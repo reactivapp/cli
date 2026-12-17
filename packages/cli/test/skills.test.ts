@@ -385,6 +385,27 @@ describe('skills add and skills remove', () => {
     expect(flat(removal.stderr)).toContain('.claude/skills/reactiv-components was left as it is: it changed since reactiv skills add installed it')
   })
 
+  it('never counts a marker without a digest as a match, even when the folder cannot be hashed', async () => {
+    const folder = join(project, '.claude', 'skills', 'reactiv-components')
+    mkdirSync(folder, {recursive: true})
+    writeFileSync(join(folder, 'SKILL.md'), skillMd('reactiv-components', 'Kept by the team.'))
+    writeFileSync(join(folder, '.reactiv-skill.json'), '{}\n')
+    symlinkSync(join('..', '..', '..', 'reactiv.conf.js'), join(folder, 'linked.js'))
+    const untouched = tree(folder)
+
+    const add = await skills(['add', '--agent', 'claude-code'])
+    expect(add.code).toBe(0)
+    expect(tree(folder)).toEqual(untouched)
+    expect(read('.claude/skills/reactiv-components/SKILL.md')).toBe(skillMd('reactiv-components', 'Kept by the team.'))
+    expect(flat(add.stderr)).toContain('.claude/skills/reactiv-components was left as it is: it changed since reactiv skills add installed it')
+    expect(flat(add.stderr)).toContain('(with --agent <id> if it was the only Reactiv skill there)')
+
+    const removal = await skills(['remove'])
+    expect(removal.code).toBe(0)
+    expect(tree(folder)).toEqual(untouched)
+    expect(list('.claude/skills')).toEqual(['reactiv-components'])
+  })
+
   it('refuses a skills folder in the platform package that is a link', async () => {
     const elsewhere = join(workDir, 'elsewhere')
     mkdirSync(join(elsewhere, 'reactiv-linked'), {recursive: true})
