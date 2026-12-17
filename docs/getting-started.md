@@ -27,6 +27,8 @@ npm install -g @reactivapp/cli
 reactiv --version
 ```
 
+pnpm, yarn and bun work too (`pnpm add -g @reactivapp/cli`). Later, `reactiv self-update` moves the CLI to the latest version with the same package manager.
+
 ## 2. Log in
 
 ```bash

@@ -91,7 +91,7 @@ The platform version the project is on does not include agent skills. Move the p
 
 ## `Reactiv's token service no longer serves this CLI's API version`
 
-Update the CLI: `npm install -g @reactivapp/cli@latest`.
+Update the CLI: `reactiv self-update`. On a version older than the command, reinstall it with the package manager you installed it with, for example `npm install -g @reactivapp/cli@latest` or `pnpm add -g @reactivapp/cli@latest`.
 
 ## The upgrade applied but the typecheck fails
 

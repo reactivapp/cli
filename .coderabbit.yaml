@@ -1,0 +1,5 @@
+# Inherits the organization's central CodeRabbit configuration; only the
+# differences live here. This file must exist even when it is short: without it
+# CodeRabbit stops reading this repo's own guideline files.
+
+inheritance: true
