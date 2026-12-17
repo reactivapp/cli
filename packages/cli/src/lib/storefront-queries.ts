@@ -122,10 +122,13 @@ export const scanStorefrontUsage = (files: ReadonlyArray<{file: string; source: 
       } else if (ts.isExportDeclaration(statement) && literalText(statement.moduleSpecifier) === STOREFRONT_LIBRARY) {
         scan.usesLibrary = true
         const clause = statement.exportClause
-        const reExportsGql =
-          clause === undefined || ts.isNamespaceExport(clause) || clause.elements.some(element => (element.propertyName ?? element.name).text === 'gql')
-        if (reExportsGql && !statement.isTypeOnly) {
-          fail(statement, `re-exports gql, so the queries written with it cannot be found — ${IMPORT_FIX} in each file that writes a query`)
+        const tracked = ['gql', 'createStorefrontClient']
+        const reExported =
+          clause === undefined || ts.isNamespaceExport(clause)
+            ? tracked
+            : tracked.filter(name => clause.elements.some(element => !element.isTypeOnly && (element.propertyName ?? element.name).text === name))
+        if (reExported.length > 0 && !statement.isTypeOnly) {
+          fail(statement, `re-exports ${reExported.join(' and ')}, so the queries and API version used through it cannot be found — ${IMPORT_FIX} in each file that uses them`)
         }
       }
     }
@@ -149,7 +152,8 @@ export const scanStorefrontUsage = (files: ReadonlyArray<{file: string; source: 
     }
 
     const visit = (node: ts.Node): void => {
-      if (importNames.has(node)) return
+      // `typeof gql` and the like are erased at compile time: nothing runs.
+      if (importNames.has(node) || ts.isTypeQueryNode(node)) return
       if (ts.isCallExpression(node) && literalText(node.arguments[0]) === STOREFRONT_LIBRARY) {
         if (node.expression.kind === ts.SyntaxKind.ImportKeyword || (ts.isIdentifier(node.expression) && node.expression.text === 'require')) {
           scan.usesLibrary = true

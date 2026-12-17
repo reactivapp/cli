@@ -113,6 +113,31 @@ describe('scanStorefrontUsage', () => {
     ])
   })
 
+  it('stops on the client factory re-exported from the library, but not on type-only or unrelated re-exports', () => {
+    const result = scan({
+      'src/a.ts': `export {createStorefrontClient as make} from '${STOREFRONT_LIBRARY}'\n`,
+      'src/b.ts': `export {createStorefrontClient} from '${STOREFRONT_LIBRARY}'\n`,
+      'src/c.ts': `export * as sf from '${STOREFRONT_LIBRARY}'\n`,
+      'src/d.ts': `export type {createStorefrontClient} from '${STOREFRONT_LIBRARY}'\nexport {type createStorefrontClient as T, useStorefrontQuery} from '${STOREFRONT_LIBRARY}'\n`,
+    })
+    expect(result.errors).toEqual([
+      expect.stringContaining('src/a.ts:1 — re-exports createStorefrontClient'),
+      expect.stringContaining('src/b.ts:1 — re-exports createStorefrontClient'),
+      expect.stringContaining('src/c.ts:1 — re-exports gql and createStorefrontClient'),
+    ])
+  })
+
+  it('accepts typeof the library exports, but not a runtime alias of the client factory', () => {
+    const typed = scan({
+      'src/a.ts': `${IMPORT}\n${CLIENT}\nexport type Client = ReturnType<typeof createStorefrontClient>\nexport type Tag = typeof gql\nexport const P = gql\`query P { shop { name } }\`\n`,
+    })
+    expect(typed.errors).toEqual([])
+    expect(typed.clients).toEqual([{file: 'src/a.ts', line: 2, apiVersion: '2026-10'}])
+    expect(typed.queries).toHaveLength(1)
+    const aliased = scan({'src/a.ts': `${IMPORT}\nexport const make = createStorefrontClient\n`})
+    expect(aliased.errors).toEqual([expect.stringContaining('src/a.ts:2 — createStorefrontClient is used other than as a direct call')])
+  })
+
   it('stops on the library loaded at run time or its namespace passed around', () => {
     const result = scan({
       'src/a.ts': `const lib = require('${STOREFRONT_LIBRARY}')\nexport const later = () => import('${STOREFRONT_LIBRARY}')\n`,
@@ -315,6 +340,16 @@ describe('checkStorefrontQueries', () => {
       throw new TypeError('fetch failed')
     })
     await expect(checkStorefrontQueries(root, fetchImpl)).rejects.toThrow(/src\/a\.ts:5 — a gql template inserts/)
+    expect(fetchImpl).not.toHaveBeenCalled()
+  })
+
+  it('stops on a re-exported client factory before fetching, even beside a direct client', async () => {
+    write({
+      'src/factory.ts': `export {createStorefrontClient as make} from '${STOREFRONT_LIBRARY}'\n`,
+      'src/a.ts': `${IMPORT}\nexport const client = createStorefrontClient({apiVersion: '2026-07'})\nexport const P = gql\`query P { shop { name } }\`\n`,
+    })
+    const fetchImpl = schemaFetch()
+    await expect(checkStorefrontQueries(root, fetchImpl)).rejects.toThrow(/src\/factory\.ts:1 — re-exports createStorefrontClient/)
     expect(fetchImpl).not.toHaveBeenCalled()
   })
 
