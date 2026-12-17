@@ -87,6 +87,7 @@ The platform version the project is on does not include agent skills. Move the p
 `reactiv skills add` and `reactiv skills remove` only replace or remove skill folders that `reactiv skills add` installed and nobody has changed since. The warning names a `reactiv-*` folder that is not one of those, and says why:
 
 - `reactiv skills add did not install it`: it has no `.reactiv-skill.json` marker, or it is a link. If it is yours, give it a name that does not start with `reactiv-`; otherwise delete it by hand.
+- `it is a copy or a renamed folder of a skill reactiv skills add installed under another name`: the marker names another folder. The CLI leaves the copy alone; delete it by hand if you no longer need it.
 - `it changed since reactiv skills add installed it`: a file in it was edited, added or removed. To get the shipped version, delete the folder and run `reactiv skills add` again. If that was the only Reactiv skill in that tool folder, the folder no longer counts as in use, so name the tool: `reactiv skills add --agent <id>`.
 
 ## `Reactiv's token service no longer serves this CLI's API version`

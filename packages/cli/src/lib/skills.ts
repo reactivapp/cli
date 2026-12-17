@@ -46,8 +46,12 @@ export interface FolderReport {
   kept: KeptSkill[]
 }
 
-/** Why a `reactiv-*` entry was left alone: the CLI did not install it, or it changed since it was installed. */
-export type KeptReason = 'not-installed' | 'changed'
+/**
+ * Why a `reactiv-*` entry was left alone: the CLI did not install it, it
+ * changed since it was installed, or it is a copy or rename of a folder the
+ * CLI installed under another name.
+ */
+export type KeptReason = 'not-installed' | 'changed' | 'moved'
 
 export interface KeptSkill {
   name: string
@@ -177,7 +181,7 @@ const writeMarker = (folder: string): void => {
   const sha256 = hashSkillFolder(folder)
   if (!sha256) throw new SkillsError(`${folder} holds a link after the install — run reactiv skills add again`)
   const note = 'Written by reactiv skills add. While the folder is unchanged, the CLI replaces it with the shipped version and removes it when that is no longer shipped.'
-  fs.writeFileSync(path.join(folder, SKILL_MARKER), `${JSON.stringify({sha256, note}, null, 2)}\n`)
+  fs.writeFileSync(path.join(folder, SKILL_MARKER), `${JSON.stringify({name: path.basename(folder), sha256, note}, null, 2)}\n`)
 }
 
 /** Unchanged: a real folder with a SKILL.md and a marker whose hash still matches. Anything else is not the CLI's to touch. */
@@ -185,16 +189,22 @@ const skillState = (folder: string): SkillState => {
   if (!fs.lstatSync(folder).isDirectory()) return 'not-installed'
   const marker = fs.lstatSync(path.join(folder, SKILL_MARKER), {throwIfNoEntry: false})
   if (!marker?.isFile()) return 'not-installed'
-  let recorded: unknown
+  let parsed: unknown
   try {
-    recorded = (JSON.parse(fs.readFileSync(path.join(folder, SKILL_MARKER), 'utf8')) as {sha256?: unknown}).sha256
+    parsed = JSON.parse(fs.readFileSync(path.join(folder, SKILL_MARKER), 'utf8'))
   } catch {
     return 'changed'
   }
+  // A marker that is not a JSON object (for example `null`) reads like one that does not parse.
+  if (typeof parsed !== 'object' || parsed === null) return 'changed'
+  const recorded = parsed as {name?: unknown; sha256?: unknown}
+  // The marker names the folder the CLI installed: a copy or a rename under another name is not the CLI's.
+  if (typeof recorded.name === 'string' && recorded.name !== path.basename(folder)) return 'moved'
+  if (typeof recorded.name !== 'string') return 'changed'
   const hasSkillMd = fs.lstatSync(path.join(folder, 'SKILL.md'), {throwIfNoEntry: false})?.isFile()
   // Both digests must exist: a marker without one never matches a folder that cannot be hashed.
   const current = hashSkillFolder(folder)
-  return hasSkillMd && typeof recorded === 'string' && current !== undefined && recorded === current ? 'unchanged' : 'changed'
+  return hasSkillMd && typeof recorded.sha256 === 'string' && current !== undefined && recorded.sha256 === current ? 'unchanged' : 'changed'
 }
 
 // Every reactiv-* entry in a tool folder, with its state. A plain file is not a skill and is left out.
@@ -396,7 +406,11 @@ export const removeReactivSkills = async (projectRoot: string): Promise<RemoveRe
 
 /** One line per kept entry: which folder, why it was left, and what to do. */
 export const describeKept = (dir: string, skill: KeptSkill, command: 'add' | 'remove'): string => {
-  const why = skill.reason === 'changed' ? 'it changed since reactiv skills add installed it' : 'reactiv skills add did not install it'
+  const why = {
+    changed: 'it changed since reactiv skills add installed it',
+    moved: 'it is a copy or a renamed folder of a skill reactiv skills add installed under another name',
+    'not-installed': 'reactiv skills add did not install it',
+  }[skill.reason]
   const what =
     command === 'add' && skill.shipped
       ? 'to get the shipped version, delete the folder and run reactiv skills add again (with --agent <id> if it was the only Reactiv skill there)'
