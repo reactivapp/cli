@@ -1,5 +1,17 @@
 # @reactivapp/cli
 
+## 0.11.6
+
+### Patch Changes
+
+- fbe5f36: When `app/package.json` is missing, the CLI now always asks you to run it from the project root instead of sometimes pointing to an older project layout.
+
+## 0.11.5
+
+### Patch Changes
+
+- ee61792: Stop with a clear message naming the required and the installed version when `reactiv` runs on a Node.js older than 24, and drop the "Private Beta" wording from the unsupported-platform message.
+
 ## 0.11.4
 
 ### Patch Changes

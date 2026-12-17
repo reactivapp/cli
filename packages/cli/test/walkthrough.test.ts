@@ -232,7 +232,7 @@ describe('scripted walkthrough against a mock vending API: login â†’ app init â†
   }, 60_000)
 
   it('removes a root .npmrc that login created when the template ships none', async () => {
-    shim = installNpmShim(workDir, buildTemplateTarball(join(workDir, 'no-npmrc'), {omitRootNpmrc: true}))
+    shim = installNpmShim(workDir, buildTemplateTarball(join(workDir, 'no-npmrc')))
     env = {...env, ...shim.env}
     await runCli(['login', '--with-token'], {cwd: workDir, env, input: `${API_KEY}\n`})
     const project = join(workDir, 'acme')

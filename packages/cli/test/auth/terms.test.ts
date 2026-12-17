@@ -8,7 +8,7 @@ import {runTermsAcceptance} from '../../src/lib/auth/terms'
 import {VendingError, type VendingClient} from '../../src/lib/auth/vending-client'
 import {API_KEY, assertNoSecrets, meResponse} from '../helpers/fixtures'
 
-const DOCUMENT = Buffer.from('Reactiv Plus Private Beta terms\n')
+const DOCUMENT = Buffer.from('Reactiv CLI terms\n')
 const DOCUMENT_SHA = crypto.createHash('sha256').update(DOCUMENT).digest('hex')
 
 const pendingMe = (): MeResponse =>

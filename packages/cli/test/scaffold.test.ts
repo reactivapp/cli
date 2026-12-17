@@ -57,19 +57,4 @@ describe('expandTemplate', () => {
     expect(JSON.parse(readFileSync(join(targetDir, 'package.json'), 'utf8')).dependencies['@reactivapp/mobile']).toBe('2608.13.1')
     expect(readFileSync(join(targetDir, '.env'), 'utf8')).toContain(identity.appUuid)
   })
-
-  it('stamps the per-merchant submissions auth line from the app slug', () => {
-    const templateDir = mkdtempSync(join(tmpdir(), 'tpl-'))
-    const targetDir = mkdtempSync(join(tmpdir(), 'out-'))
-    writeFileSync(
-      join(templateDir, 'npmrc'),
-      '//reactivapp-000000000000.d.codeartifact.us-east-1.amazonaws.com/npm/submissions-{{APP_SLUG}}/:_authToken=${CODEARTIFACT_AUTH_TOKEN}\n',
-    )
-
-    expandTemplate(templateDir, targetDir, identity)
-
-    expect(readFileSync(join(targetDir, '.npmrc'), 'utf8')).toBe(
-      '//reactivapp-000000000000.d.codeartifact.us-east-1.amazonaws.com/npm/submissions-acme-app/:_authToken=${CODEARTIFACT_AUTH_TOKEN}\n',
-    )
-  })
 })

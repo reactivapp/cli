@@ -55,12 +55,7 @@ export const assertNpmrcFilesIgnored = (root: string): void => {
 export const resolveLayout = (root: string): ProjectLayout => {
   const appDir = path.join(root, APP_DIR)
   if (!fs.existsSync(path.join(appDir, 'package.json'))) {
-    const legacy = fs.existsSync(path.join(root, 'custom'))
-    throw new Error(
-      legacy
-        ? 'this project uses the old layout (custom/ next to ios/) — scaffold a fresh project with `reactiv app init` and move custom/ into its src/'
-        : `${APP_DIR}/package.json not found — run this from the project root (the directory holding reactiv.conf.js and the ${APP_DIR}/ shell)`,
-    )
+    throw new Error(`${APP_DIR}/package.json not found — run this from the project root (the directory holding reactiv.conf.js and the ${APP_DIR}/ shell)`)
   }
   return {root, appDir}
 }

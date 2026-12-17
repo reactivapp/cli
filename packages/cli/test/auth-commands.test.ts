@@ -176,7 +176,7 @@ describe('login / whoami / logout against a mock vending API', () => {
 
 describe('platform prerequisite', () => {
   it('refuses Windows at login', () => {
-    expect(() => assertSupportedPlatform('win32')).toThrow('Reactiv Plus Private Beta supports macOS and Linux; Windows is not yet supported.')
+    expect(() => assertSupportedPlatform('win32')).toThrow('The Reactiv CLI supports macOS and Linux; Windows is not yet supported.')
     expect(() => assertSupportedPlatform('darwin')).not.toThrow()
     expect(() => assertSupportedPlatform('linux')).not.toThrow()
   })

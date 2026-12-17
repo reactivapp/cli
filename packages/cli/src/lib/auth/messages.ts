@@ -3,7 +3,7 @@ import type {VendingError} from './vending-client'
 
 export const NOT_LOGGED_IN = 'Not logged in. Run `reactiv login` with the API key Reactiv issued to your team.'
 
-export const UNSUPPORTED_PLATFORM = 'Reactiv Plus Private Beta supports macOS and Linux; Windows is not yet supported.'
+export const UNSUPPORTED_PLATFORM = 'The Reactiv CLI supports macOS and Linux; Windows is not yet supported.'
 
 export const KEY_UNKNOWN = 'Reactiv did not recognise this API key. Check for a copy/paste error, or ask Reactiv to re-issue it.'
 
