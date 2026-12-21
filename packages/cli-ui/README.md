@@ -29,4 +29,4 @@ Each function takes `{headline, body?, nextSteps?}` and an optional stream (`pro
 
 ## License
 
-Under review; see [LICENSE](https://github.com/reactivapp/cli/blob/main/LICENSE).
+[MIT](https://github.com/reactivapp/cli/blob/main/LICENSE).

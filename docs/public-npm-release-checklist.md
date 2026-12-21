@@ -18,7 +18,7 @@ Expected tarball contents (`pnpm pack:inspect` prints the live listing):
 No TypeScript source, source maps, tests, config files, `.npmrc`, or repository docs ship. `LICENSE` is the repository's license file; pnpm adds it to every package tarball. The gate also fails when a file the manifest points at (`main`, `types`, `bin`, `exports`) is missing from the tarball.
 
 - [ ] `pnpm pack:inspect` is green in CI on the release commit and its listing matches the table above
-- [ ] License: the license Reactiv selected is in `LICENSE` and in both `package.json` `license` fields. Until then both packages say `"license": "UNLICENSED"` and the shipped `LICENSE` reserves all rights; the first public publish waits for the decision.
+- [ ] License: `LICENSE` holds the MIT License text and both `package.json` `license` fields say `"MIT"`.
 - [ ] Each package ships its own `README.md` (npm renders it on the package page) and its links are absolute.
 
 ## 2. Secrets
