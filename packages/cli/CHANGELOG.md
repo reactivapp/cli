@@ -1,5 +1,11 @@
 # @reactivapp/cli
 
+## 0.12.1
+
+### Patch Changes
+
+- 1a75117: Both packages are now released under the MIT License. The license covers the CLI itself; the Reactiv platform packages it downloads with your API key stay under the Reactiv Plus terms.
+
 ## 0.12.0
 
 ### Minor Changes
