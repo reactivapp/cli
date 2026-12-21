@@ -56,4 +56,4 @@ Questions about your app, your API key or a review go to your Reactiv contact. F
 
 ## License
 
-Under review; see [LICENSE](https://github.com/reactivapp/cli/blob/main/LICENSE).
+[MIT](https://github.com/reactivapp/cli/blob/main/LICENSE). The license covers this CLI. The Reactiv platform packages it downloads with your API key are provided under the Reactiv Plus terms you accept at `reactiv login`. Third-party code compiled into this package is listed with its licenses in `dist/THIRD_PARTY_NOTICES.txt`.

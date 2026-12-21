@@ -95,4 +95,11 @@ Changes to a published package ship with a changeset (`pnpm changeset`). We are 
 
 ## License
 
-The license for this repository is under review. Until it is replaced, [LICENSE](LICENSE) reserves all rights. Publishing the source here is for transparency: you can read exactly what the CLI does with your credentials and your code.
+The CLI is released under the [MIT License](LICENSE). The source is public so that you can read exactly what the CLI does with your credentials and your code.
+
+The license covers the code in this repository and the two npm packages built from it, `@reactivapp/cli` and `@reactivapp/cli-ui`. It does not cover:
+
+- the Reactiv platform packages the CLI downloads with your API key, which are provided under the Reactiv Plus terms you accept at `reactiv login`;
+- the Reactiv name and logo.
+
+Third-party code compiled into `@reactivapp/cli` keeps its own license; the package lists each one in `dist/THIRD_PARTY_NOTICES.txt`.
